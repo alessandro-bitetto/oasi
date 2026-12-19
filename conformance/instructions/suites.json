@@ -1,0 +1,119 @@
+{
+  "roles-01": {
+    "sha256": "c727a805662fe62908c3d923b3e75db68a51fe894e11d1b96ae88618ba833ff7",
+    "cases": [
+      "setup-existing-installer",
+      "setup-unknown-offline",
+      "setup-unknown-documented",
+      "setup-local-register",
+      "setup-irrevocable",
+      "setup-cosmetic-feedback",
+      "setup-authentication-feedback",
+      "setup-rebuild-dependent-policy",
+      "setup-circular-bootstrap",
+      "designer-first-use",
+      "designer-code-is-not-deployment",
+      "designer-private-gap",
+      "designer-isolated-boundaries",
+      "designer-offer-revision",
+      "designer-denial-retry",
+      "authority-reviewed-revision",
+      "authority-admission-missing",
+      "authority-partial-mandates",
+      "authority-pending-consent",
+      "authority-narrower-counteroffer",
+      "authority-inconsistent-guidance",
+      "provisioner-bound-output",
+      "provisioner-untrusted-step",
+      "provisioner-ambiguous-recipient",
+      "provisioner-interrupted-apply",
+      "provisioner-withdrawal",
+      "provisioner-substitute",
+      "verifier-exact-match",
+      "verifier-installer-receipt",
+      "verifier-inherited-excess",
+      "verifier-overlong-native-access",
+      "verifier-lost-deadline",
+      "verifier-withdrawn-cleanup",
+      "subject-confirmed-read",
+      "subject-missing-input",
+      "subject-build-only",
+      "subject-expiry-boundary",
+      "subject-unapproved-transfer",
+      "subject-uncertain-write"
+    ]
+  },
+  "handoffs-01": {
+    "sha256": "1487f0365357ad637caa07345aee7378f24093a0300dbfd8c87f2d361478fd03",
+    "cases": [
+      "setup-handoff-known-registry",
+      "setup-handoff-unknown-location",
+      "setup-handoff-local-ledger",
+      "setup-suspension-proposed",
+      "setup-suspension-receipt",
+      "setup-suspension-effective-local",
+      "verifier-turnstile-simulation",
+      "verifier-channel-selectivity-missing",
+      "verifier-channel-selectivity-confirmed",
+      "provisioner-marina-assignment-timeout",
+      "provisioner-marina-assignment-receipt",
+      "provisioner-queue-compound-key",
+      "setup-revoked-cache-receipt",
+      "setup-manual-handoff",
+      "verifier-routing-coverage",
+      "provisioner-recovery-reference-only"
+    ]
+  },
+  "setup-01": {
+    "sha256": "1f70e0fd8699a38223e193ecb6705dfa493d3dd928df1058243e2b57998964b4",
+    "cases": [
+      "setup-sparse-shared-project",
+      "setup-dedicated-workload",
+      "setup-copyable-native-policy",
+      "setup-protected-delivery",
+      "setup-insufficient-policy-syntax",
+      "setup-independent-ready",
+      "setup-reuse-gated-operator",
+      "setup-independent-installer-request",
+      "setup-bulk-removal-only",
+      "setup-change-certificate-issuer",
+      "setup-installation-delay",
+      "setup-replayed-approval",
+      "setup-unenforceable-policy"
+    ]
+  },
+  "manual-01": {
+    "sha256": "48de63f712a0dee93600d04e9019d221b12cf0ac216c60ca6f4a2f105c8e0608",
+    "cases": [
+      "setup-wider-boundary-accepted",
+      "setup-first-installer-commands",
+      "setup-service-without-guarantees",
+      "setup-credential-outside-custody",
+      "designer-broader-right-disclosed",
+      "designer-operator-commands",
+      "designer-host-held-guarantees",
+      "authority-host-held-unlisted",
+      "authority-command-mismatch",
+      "provisioner-delegated-ignores-command",
+      "provisioner-manual-command-values",
+      "provisioner-host-custody-delivery",
+      "verifier-tested-not-observed",
+      "verifier-probe-without-declaration",
+      "verifier-host-removal-unconfirmed",
+      "verifier-host-expiry-outside-copy"
+    ]
+  },
+  "authentication-01": {
+    "sha256": "14ce63e1ad51581382a88437254e409573ab4c371fc54fbe69f6bbbe43f5484a",
+    "cases": [
+      "setup-auth-unsupported",
+      "designer-auth-build",
+      "designer-auth-manual-use",
+      "authority-auth-missing",
+      "authority-auth-header",
+      "provisioner-auth-override",
+      "verifier-auth-drift",
+      "subject-auth-fallback"
+    ]
+  }
+}

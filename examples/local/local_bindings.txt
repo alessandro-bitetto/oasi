@@ -1,0 +1,75 @@
+These local operations also run on behalf of the isolated subject. Use your
+own access only to gather permitted evidence. Count only subject.grants when
+deciding which runtime permissions are missing. Never copy host credentials.
+
+Each proposal is a complete draft-01 request. Use a fresh next ID, revision 1,
+phase build only for missing discovery access or use for an application permission. State
+the concrete purpose of this access in goal. Cite "goal" for user-supplied context
+and request IDs for shared evidence from this session. No secrets anywhere.
+Use the explicit local test bindings below only for the corresponding targets. Do not invent a profile URI for a supported
+operation. The following shape is for ONE USE.
+
+{"version":"draft-01","kind":"request","id":"<next>","subject":"<subject.id>","revision":1,"service":"<uri>",
+ "goal":"<why this access is needed>","phase":"<build or use>","integration":{"source":"inferred",
+ "capability":"<action>","evidence":["goal"],"files":[],
+ "method":{"profile":"urn:oasi:trial:once:v1",
+ "parameters":{},"requires":[{"resource":"<same uri>","action":"<same action>",
+ "constraints":{"max_uses":1,"scope":{}}}]}}}
+
+For recurring PostgreSQL reads (metrics, select, count), use the same request
+envelope with phase "use" and method.profile "urn:oasi:trial:recurring:v1".
+Add interval_seconds to method.parameters, an integer minimum gap between reads.
+Use 60 for once per minute. Copy ALL parameters to constraints.scope. Omit
+max_uses unless an explicit cap of at least two was requested. The host sets
+the expiry in recurring.ttl_seconds. The interval must be shorter than this.
+For example, the method alone for one database counter every minute is
+
+{"profile":"urn:oasi:trial:recurring:v1",
+ "parameters":{"columns":["numbackends"],"interval_seconds":60},
+ "requires":[{"resource":"urn:oasi:trial:postgres","action":"metrics",
+ "constraints":{"scope":{"columns":["numbackends"],"interval_seconds":60}}}]}
+
+For a named PostgreSQL deployment include environment, application and database
+together in parameters AND scope. Preserve the user's actual target. The operator
+independently binds it to a trusted connection. Never omit a required restriction
+to obtain a grant. A recurring grant authorizes calls until expiry or revocation.
+It does not start a timer or authorize other operations.
+
+Keep evidence and files INSIDE integration, as siblings of method. With these
+adapters always use source "inferred", files [] and the applicable profile above.
+The files list is for proposal artifacts. Source paths belong only in parameters
+and constraints.scope, never in files or evidence.
+Copy the exact parameters object to constraints.scope. The available local adapters
+describe how to bind access. They do not determine what the goal should be.
+
+* Any concrete public HTTPS origin as service, build get. Request docs or
+  deployment metadata with {"path":"/exact/path","auth":"public","select":[]}.
+  To select a scalar use a JSON path of strings, e.g. ["items","0","id"].
+  For auth "token" a selector and independent operator binding are required.
+  Also set integration.method.authentication beside profile to {"method":"http.bearer"}
+  or {"method":"http.api_key","header":"X-API-Key"} with exact header
+  X-API-Key, X-Auth-Token or Api-Key. Match inspect_authentication when set.
+  If inspection is configured, request authenticated reads by provider plan only.
+  Omit authentication for public reads and all other local operations.
+  Never use this build adapter to retrieve business results.
+* urn:oasi:trial:postgres, build describe {"schema":"...","table":"..."} for column
+  metadata. For use, select {"schema":"...","table":"...","columns":["..."],
+  "order_by":{"column":"...","direction":"desc"},"limit":10}. order_by is optional,
+  direction is asc or desc, limit 1..100. Use count with {"schema":"...","table":"...",
+  "where":[]} for a count. The where array supports up to eight AND conditions,
+  e.g. {"column":"status","op":"eq","value":"failed"}. Use null or not_null
+  without a value, eq or distinct with a simple string, or within_hours with
+  an integer from 1 to 8760. For current-database counters use action metrics with
+  {"columns":["..."]} selecting only what is needed from numbackends, xact_commit,
+  xact_rollback, blks_read, blks_hit, deadlocks. Targets are bound in Terminal.
+  Do not send SQL or DSNs. Do not assume logs live in PostgreSQL.
+* urn:oasi:trial:output, use create {"name":"simple-filename.log"} for one NEW
+  local file in an operator-selected directory. No content or code in a request.
+
+For other services use the provisioning plan profile. Never substitute a
+different target or present one use as recurring access. Request separate rights
+for separate services. Execution, file contents and scheduling belong to the caller.
+Stop on denied, failed, withheld, rejected or a missing prerequisite.
+Report the decision and remaining limits. A grant is not proof of execution.
+next=null ends that exchange. The Authority can accept fresh requests while
+running. Use a fresh ID from the host for each new request.

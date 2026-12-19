@@ -1,0 +1,10 @@
+{
+  "version": "draft-01",
+  "kind": "decision",
+  "id": "demo-1",
+  "revision": 1,
+  "service": "https://calendar.example",
+  "authority": "https://authority.example",
+  "provisioner": "https://provisioner.example",
+  "status": "denied"
+}

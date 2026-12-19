@@ -1,0 +1,11 @@
+{
+  "kind": "admission",
+  "version": "draft-01",
+  "id": "urn:example:admission:1",
+  "mandate": "urn:example:mandate:1",
+  "authority": "urn:example:authority",
+  "issuer": "urn:example:issuer",
+  "namespace": "urn:example:namespace",
+  "actor": "urn:example:actor",
+  "expires_at": 4102441200
+}

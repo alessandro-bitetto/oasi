@@ -1,0 +1,10 @@
+{
+  "kind": "authority",
+  "version": "draft-01",
+  "authority": "urn:example:authority",
+  "service": "urn:example:service",
+  "account": "a",
+  "phase": "use",
+  "approval": "delegated",
+  "provisioning": "delegated"
+}

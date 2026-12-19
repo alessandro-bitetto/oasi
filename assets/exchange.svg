@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 215" fill="none" stroke="#142d2a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+  <title>From a proposed read to verified access</title>
+  <defs>
+    <pattern id="grid" width="14" height="14" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r=".9" fill="#aacbc2" stroke="none"/>
+    </pattern>
+    <g id="arrow" stroke="#08706e" stroke-width="2.2">
+      <path d="M-39 0h77m-8-7 8 7-8 7"/>
+      <circle cx="-40" r="3" fill="#08706e" stroke="none"/>
+    </g>
+    <g id="shine" stroke="#08706e" stroke-width="2.2">
+      <path d="M0-6V6M-6 0H6"/>
+    </g>
+  </defs>
+  <path fill="#eff6ef" stroke="none" d="M0 0h760v215H0z"/>
+  <path fill="url(#grid)" stroke="none" d="M0 0h760v215H0z"/>
+  <use href="#arrow" x="195" y="84"/>
+  <use href="#arrow" x="380" y="84"/>
+  <use href="#arrow" x="565" y="84"/>
+  <g transform="translate(103 84)">
+    <path d="M0-28v-15"/>
+    <circle cy="-46" r="5.5" fill="#45d0c6"/>
+    <rect x="-45" y="-10" width="90" height="27" rx="8" fill="#45d0c6"/>
+    <rect x="-33" y="-24" width="72" height="60" rx="16" fill="#08706e"/>
+    <rect x="-37" y="-28" width="72" height="60" rx="16" fill="#fffdf5"/>
+    <rect x="-27" y="-17" width="52" height="30" rx="11" fill="#142d2a"/>
+    <path d="M-12-6v8M10-6v8" stroke="#45d0c6" stroke-width="6"/>
+    <path d="M-6 22H4"/>
+    <use href="#shine" x="-39" y="-40"/>
+    <path d="m41-24 8-7m-12 1 3-9" stroke="#08706e"/>
+  </g>
+  <g transform="translate(288 84)">
+    <g transform="rotate(-9)">
+      <rect x="-30" y="-39" width="64" height="82" rx="7" fill="#08706e"/>
+      <rect x="-34" y="-43" width="64" height="82" rx="7" fill="#fffdf5"/>
+      <path d="M-18-46h10a6 6 0 1 1 12 0h10v13h-32z" fill="#45d0c6"/>
+      <path d="M-21-19h38M-21-7H6m-27 12h14m-14 12h7" stroke-width="2.5"/>
+    </g>
+    <circle cx="25" cy="21" r="21" fill="#45d0c6"/>
+    <path d="m15 21 7 7 14-15" stroke-width="4"/>
+    <use href="#shine" x="41" y="-33"/>
+  </g>
+  <g transform="translate(473 84)">
+    <g transform="rotate(42)">
+      <path d="M13-2a26 26 0 1 0-22 0v55h21V42H4V32h9V21H4V10h9Z" fill="#08706e"/>
+      <path d="M9-5a26 26 0 1 0-22 0v55H8V39H0V29h9V18H0V7h9Z" fill="#45d0c6"/>
+      <circle cx="-2" cy="-33" r="8" fill="#eff6ef"/>
+      <path d="M-6 1v42M-19-24q1 7 8 10" stroke="#08706e" stroke-width="2"/>
+    </g>
+    <use href="#shine" x="-31" y="-25"/>
+    <use href="#shine" x="28" y="20" transform="translate(8 6)"/>
+  </g>
+  <g transform="translate(658 84)">
+    <path d="m14 7 30 30q4 4-2 10t-10 2L2 18" fill="#08706e"/>
+    <path d="m13 7 28 28q4 4-2 9t-9 1L2 17" fill="#45d0c6"/>
+    <circle cx="-8" cy="-9" r="35" fill="#08706e"/>
+    <circle cx="-11" cy="-12" r="35" fill="#fffdf5"/>
+    <circle cx="-11" cy="-12" r="27" fill="#d3f3e8"/>
+    <path d="m-25-11 10 10 18-21" stroke="#08706e" stroke-width="5"/>
+    <path d="M33-23h10M29-33l8-6M31-13l9 5" stroke="#08706e"/>
+  </g>
+  <g text-anchor="middle" stroke="none">
+    <text font-family="Arial,sans-serif" fill="#142d2a" font-size="21" font-weight="bold" y="164">
+      <tspan x="103">Agent</tspan><tspan x="288">Authority</tspan><tspan x="473">Provisioner</tspan><tspan x="658">Host</tspan>
+    </text>
+    <text font-family="Menlo,monospace" font-size="15" fill="#08625f" y="187">
+      <tspan x="103">Proposes</tspan><tspan x="288">Approves</tspan><tspan x="473">Installs</tspan><tspan x="658">Verifies</tspan>
+    </text>
+  </g>
+</svg>

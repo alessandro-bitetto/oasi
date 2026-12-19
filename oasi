@@ -1,0 +1,60 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+if [ "$#" -eq 0 ]; then set -- authority; fi
+python=python3
+if [ -x "$root/.venv/bin/python" ]; then python="$root/.venv/bin/python"; fi
+local="$root/examples/local"
+case "$1" in
+    -h|--help)
+        cat <<'HELP'
+Usage: ./oasi COMMAND [OPTIONS]
+
+Open-ended protocol test
+  authority    Review requests from an existing agent chat (default)
+  run          Give a goal to a separate, restricted Codex CLI
+  lab          Alias for run, or authority with --chat
+  context      Show actor context, subject rights and host instructions
+               --discover SERVICE ACCOUNT PHASE lists matching Authority candidates
+  trust        Run admission tests, list records or revoke local trust (test, list, revoke)
+  subject      Show only the subject manifest (--check-isolation tests it in Docker)
+  submit       Submit provider rights or a draft-01 request on stdin
+
+Separate examples
+  fixture      Synthetic one-field exchange with a generated goal
+  demo         Disposable HTTPS and PostgreSQL reporting application
+  report       Reporting application with an operator-selected project
+
+Start ./oasi authority and leave the terminal open. Add --wire to see messages.
+In a chat opened in this OASI checkout, replace <goal> with your task.
+
+  Claude Code    /oasi <goal>
+  Codex          $oasi <goal>
+
+For any local agent with shell access, paste this prompt in chat.
+
+  Run ./oasi context and follow its instructions.
+  Request only missing permissions via ./oasi submit.
+  Stop before application execution. My goal is <goal>.
+
+Apply and verify approved plans in your own provider session.
+HELP
+        exit 0 ;;
+    authority|run|lab)
+        exec "$python" -B "$local/authority.py" "$@" ;;
+    context|submit|subject)
+        exec "$python" -B "$local/channel.py" "$@" ;;
+    trust)
+        shift
+        exec "$python" -B "$local/trust.py" "$@" ;;
+    fixture)
+        shift
+        exec "$python" -B "$local/protocol_lab.py" "$@" ;;
+    demo)
+        shift
+        exec "$python" -B "$local/report_demo.py" "$@" ;;
+    report)
+        shift
+        exec "$python" -B "$local/codex.py" "$@" ;;
+    *) echo "Unknown command. Run ./oasi --help." >&2; exit 2 ;;
+esac

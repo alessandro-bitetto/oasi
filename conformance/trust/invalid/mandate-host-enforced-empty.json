@@ -1,0 +1,21 @@
+{
+  "kind": "mandate",
+  "version": "draft-01",
+  "id": "urn:example:mandate:orders",
+  "owner": "urn:example:owner",
+  "authority": "urn:example:authority",
+  "provisioner": "urn:example:provisioner",
+  "service": "urn:example:orders",
+  "account": "c",
+  "phase": "use",
+  "approval": "delegated",
+  "provisioning": "manual",
+  "permissions": [
+    {
+      "resource": "urn:example:orders:customer:c",
+      "action": "read-token"
+    }
+  ],
+  "host_enforced": [],
+  "expires_at": 4102444800
+}

@@ -1,0 +1,19 @@
+{
+  "version": "draft-01",
+  "kind": "decision",
+  "id": "demo-1",
+  "revision": 1,
+  "service": "https://calendar.example",
+  "authority": "https://authority.example",
+  "status": "denied",
+  "grant": {
+    "handle": "demo-local",
+    "permissions": [
+      {
+        "resource": "https://calendar.example/availability",
+        "action": "read"
+      }
+    ],
+    "expires_at": 2000000000
+  }
+}

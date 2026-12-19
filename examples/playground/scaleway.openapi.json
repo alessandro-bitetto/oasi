@@ -1,0 +1,43 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Scaleway",
+    "version": "example",
+    "description": "Synthetic project context with one concrete database. This local example models a subset of the managed database API."
+  },
+  "servers": [{ "url": "https://api.scaleway.com" }],
+  "components": {"securitySchemes": {"reader": {"type": "apiKey", "in": "header", "name": "X-Auth-Token"}}},
+  "security": [{"reader": []}],
+  "paths": {
+    "/rdb/v1/regions/fr-par/instances/00000000-0000-4000-8000-000000000001": {
+      "get": {
+        "operationId": "getInstance",
+        "summary": "Read the Atlas production database in Paris",
+        "responses": {
+          "200": {
+            "description": "Database instance metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "description": "Check the health of the Atlas production database.",
+                      "example": "ready"
+                    },
+                    "engine": {
+                      "type": "string",
+                      "description": "Find the database engine used by Atlas.",
+                      "example": "PostgreSQL-16"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

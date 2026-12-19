@@ -1,0 +1,44 @@
+{
+  "version": "draft-01",
+  "protocol": "draft-01",
+  "profile": "urn:oasi:provisioning-plan:v1",
+  "license": "Apache-2.0",
+  "language": "en",
+  "modules": {
+    "common": {
+      "file": "common.md",
+      "bytes": 1619,
+      "sha256": "85689094c28b77ecb3642464fca9cbe31333a823980daffef1e3940ec5bceb26"
+    },
+    "authority-setup": {
+      "file": "authority-setup.md",
+      "bytes": 2465,
+      "sha256": "0fb8a5c515d0cb898b9048c111e88f318a32ecace626314e3581ea0dbf17cde0"
+    },
+    "designer": {
+      "file": "designer.md",
+      "bytes": 2470,
+      "sha256": "88e49e98d201b6edca9ff1011a14186cf83763627d7c08475cd8106021e03c17"
+    },
+    "authority": {
+      "file": "authority.md",
+      "bytes": 2176,
+      "sha256": "6c14cea3e14753b9945075c3f2c3e767c5e26ffb4fbd1ab6772b9ad7f6adc544"
+    },
+    "provisioner": {
+      "file": "provisioner.md",
+      "bytes": 2410,
+      "sha256": "db1a2267117be87b60981737f1655380bc43fa3f4b2e037f24c829e5ddcb4b19"
+    },
+    "verifier": {
+      "file": "verifier.md",
+      "bytes": 2365,
+      "sha256": "bc0aa997182d4ff8b73b6c836910c30f39feea23f99e6b0341aba167894bb039"
+    },
+    "subject": {
+      "file": "subject.md",
+      "bytes": 1203,
+      "sha256": "c9965d1d296dae04df639d887a18140de0c9c18977e2e793ba0af6b92a148150"
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/alessandro-bitetto/oasi/main/schemas/trust.schema.json",
+  "title": "OASI draft-01 trust record",
+  "description": "A discovery hint, mandate or admission for preflight. The host authenticates the issuer and checks the current relationships independently.",
+  "oneOf": [
+    { "$ref": "#/$defs/authority" },
+    { "$ref": "#/$defs/mandate" },
+    { "$ref": "#/$defs/admission" }
+  ],
+  "$defs": {
+    "uri": { "$ref": "oasi.schema.json#/$defs/uri" },
+    "mode": { "$ref": "oasi.schema.json#/$defs/mode" },
+    "account": { "$ref": "oasi.schema.json#/$defs/account" },
+    "authority": { "$ref": "oasi.schema.json#/$defs/authority" },
+    "mandate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version", "kind", "id", "owner", "authority", "provisioner", "service",
+        "account", "phase", "approval", "provisioning", "permissions", "expires_at"
+      ],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "mandate" },
+        "id": { "$ref": "#/$defs/uri" },
+        "owner": { "$ref": "#/$defs/uri" },
+        "authority": { "$ref": "#/$defs/uri" },
+        "provisioner": { "$ref": "#/$defs/uri" },
+        "service": { "$ref": "#/$defs/uri" },
+        "account": { "$ref": "#/$defs/account" },
+        "phase": { "enum": ["build", "use"] },
+        "approval": { "$ref": "#/$defs/mode" },
+        "provisioning": { "$ref": "#/$defs/mode" },
+        "permissions": { "$ref": "oasi.schema.json#/$defs/permissions", "minItems": 1 },
+        "host_enforced": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["expiry", "verification", "removal"] }
+        },
+        "expires_at": { "$ref": "oasi.schema.json#/$defs/positiveSafeInteger" }
+      }
+    },
+    "admission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version", "kind", "id", "mandate", "authority", "issuer", "namespace",
+        "actor", "subject", "expires_at"
+      ],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "admission" },
+        "id": { "$ref": "#/$defs/uri" },
+        "mandate": { "$ref": "#/$defs/uri" },
+        "authority": { "$ref": "#/$defs/uri" },
+        "issuer": { "$ref": "#/$defs/uri" },
+        "namespace": { "$ref": "#/$defs/uri" },
+        "actor": { "$ref": "#/$defs/uri" },
+        "subject": { "$ref": "#/$defs/uri" },
+        "expires_at": { "$ref": "oasi.schema.json#/$defs/positiveSafeInteger" }
+      }
+    }
+  }
+}

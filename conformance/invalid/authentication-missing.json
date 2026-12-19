@@ -1,0 +1,30 @@
+{
+  "version": "draft-01",
+  "kind": "request",
+  "id": "demo-1",
+  "revision": 1,
+  "service": "https://calendar.example",
+  "goal": "Check whether the calendar is available",
+  "phase": "use",
+  "integration": {
+    "source": "native",
+    "capability": "calendar.availability",
+    "method": {
+      "profile": "https://example.org/profiles/availability/v1",
+      "parameters": {
+        "path": "/availability",
+        "field": "available"
+      },
+      "requires": [
+        {
+          "resource": "https://calendar.example/availability",
+          "action": "read"
+        }
+      ]
+    },
+    "evidence": [
+      "https://calendar.example/integration.json"
+    ],
+    "files": []
+  }
+}

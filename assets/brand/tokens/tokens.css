@@ -1,0 +1,21 @@
+:root {
+  --oasi-ink: #14211E;
+  --oasi-paper: #F7F4EC;
+  --oasi-sand: #E9E1CE;
+  --oasi-acqua: #0B8F8C;            /* marks, graphics, large type on paper */
+  --oasi-acqua-deep: #08706E;  /* text on paper, 5.4:1 */
+  --oasi-acqua-light: #45D0C6; /* accent on ink, 8.8:1 */
+  --oasi-status-offered: #9A5B00;
+  --oasi-status-denied: #A63E26;
+  --oasi-status-neutral: #5E6966;  /* pending */
+  --oasi-font-display: "Outfit", "Avenir Next", "Century Gothic", system-ui, sans-serif;
+  --oasi-font-text: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --oasi-font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --oasi-status-offered: #F0B354;
+    --oasi-status-denied: #F08A6E;
+    --oasi-status-neutral: #A9B4B0;
+  }
+}

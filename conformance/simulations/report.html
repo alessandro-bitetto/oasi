@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>OASI · Simulation report</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:clamp(16px,5vw,60px) 20px;max-width:1070px;background:#f6f7f4;color:#142e2a;font:16px/1.5 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:12px;font-weight:650;letter-spacing:.08em}
+header span{font:14px ui-monospace,monospace;color:#46605b;border-left:1px solid #afbfbb;padding-left:12px}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.15;letter-spacing:-.04em;margin:28px 0 8px}
+p{margin:8px 0;color:#46605b}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:26px 0}
+#stats div{padding:16px;background:#e6eeea;border-radius:12px}
+strong{font-variant-numeric:tabular-nums;font-size:30px;display:block;letter-spacing:-.03em}
+#stats div:first-child{background:#134a42;color:white}
+form{display:flex;gap:12px;flex-wrap:wrap}
+label{display:grid;gap:4px;flex:1;font-size:14px;font-weight:600}
+label:first-child{flex:2}
+input,select{min-width:145px;width:100%;border:1px solid #b1c2bb;border-radius:7px;background:white;color:#142e2a;font:16px system-ui;padding:9px}
+details{border-bottom:1px solid #d5dfda;background:white}
+summary{padding:14px 18px;cursor:pointer}
+summary:hover,summary:focus-visible{background:#e8f4ef}
+summary span{float:right;font-weight:600;font-size:14px;color:#516160}
+.used{color:#096853}
+.failed{color:#9e291c}
+article{padding:0 20px 20px}
+code{font:14px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+article code{display:block;color:#193e35;margin-top:12px;background:#edf3f0;padding:10px;border-radius:7px}
+#count{font-size:14px;margin:20px 0 8px}
+@media(max-width:620px){#stats{grid-template-columns:1fr 1fr}summary span{float:none;display:block}summary code{font-size:13px}}
+</style>
+<header>OASI <span>draft-01 · offline simulations</span></header>
+<h1>From a choice to an operation</h1>
+<p>Each case compares two decision hosts on synthetic data. A correct refusal passes. Open a case to inspect its outcome and replay command.</p>
+<section id="stats" aria-label="Results"></section>
+<form onsubmit="return false">
+<label>Find a case<input type="search" id="query" placeholder="ID, goal or journey"></label>
+<label>Task<select id="task"><option value="">All tasks</option></select></label>
+<label>Outcome<select id="outcome"><option value="">All outcomes</option></select></label>
+</form>
+<p id="count" role="status"></p>
+<main id="cases"></main>
+<script type="application/json" id="data">__OASI_REPORT__</script>
+<script>
+"use strict";
+const report = JSON.parse(document.getElementById("data").textContent);
+const byId = id => document.getElementById(id);
+function add(parent, tag, text) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  parent.appendChild(element);
+  return element;
+}
+const totals = report.totals;
+for (const [label, value] of [
+  ["Passed", totals.passed + " / " + totals.cases], ["Reads", totals.operations.read || 0],
+  ["Writes", totals.operations.write || 0], ["Stopped as expected", totals.passed - (totals.outcomes.used || 0)]
+]) {
+  const tile = add(byId("stats"), "div");
+  add(tile, "strong", value);
+  add(tile, "span", label);
+}
+const rows = [...report.failures.map(e => ({...e, outcome:"failed"})), ...report.cases];
+const task = row => row.id.split("/")[0];
+for (const [id, values] of [["task", rows.map(task)], ["outcome", rows.map(r => r.outcome)]]) {
+  for (const value of [...new Set(values)].sort()) add(byId(id), "option", value).value = value;
+}
+function render() {
+  const search = byId("query").value.toLowerCase().trim();
+  const matches = rows.filter(r =>
+    (!byId("task").value || task(r) === byId("task").value) &&
+    (!byId("outcome").value || r.outcome === byId("outcome").value) &&
+    [r.id, r.goal, r.journey, r.error].join(" ").toLowerCase().includes(search));
+  byId("count").textContent = matches.length + " of " + rows.length + " cases";
+  byId("cases").replaceChildren();
+  for (const r of matches) {
+    const details = add(byId("cases"), "details");
+    const summary = add(details, "summary");
+    add(summary, "span", r.outcome).className = r.outcome;
+    add(summary, "code", r.id);
+    const body = add(details, "article");
+    if (r.error) add(body, "p", r.error);
+    else {
+      add(body, "b", r.goal);
+      add(body, "p", r.journey);
+      add(body, "p", [r.questions + " questions", r.prompt_deliveries + " prompt deliveries",
+        r.rejected_deliveries + " rejected deliveries", r.calls.length + " task calls"].join(" · "));
+      add(body, "p", r.decisions.join(" → ") || "No decision issued");
+      if (r.effects.length) add(body, "p", r.effects.join(" → "));
+      if (r.result !== null) add(body, "code", JSON.stringify(r.result));
+    }
+    add(body, "code", ".venv/bin/python -B conformance/simulations/simulate.py --case " + r.id);
+  }
+}
+for (const id of ["query","task","outcome"]) byId(id).addEventListener("input", render);
+render();
+</script>
+</html>

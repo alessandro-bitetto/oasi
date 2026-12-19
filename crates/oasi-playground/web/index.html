@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OASI Playground · Open Agent-Service Integration</title>
+  <meta name="theme-color" content="#F7F4EC">
+  <link rel="icon" href="/brand/favicon/favicon-32.png" type="image/png">
+  <link rel="stylesheet" href="/brand/tokens/tokens.css">
+  <link rel="stylesheet" href="/brand/fonts/web/fonts.css">
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header><div class="wrap line">
+    <div class="brand">
+      <img src="/brand/logo/svg/oasi-wordmark.svg" width="98" height="32"
+           alt="OASI, Open Agent-Service Integration">
+      <span>Playground</span>
+    </div>
+    <div class="links"><span class="local">Local simulation</span>
+      <a href="https://github.com/alessandro-bitetto/oasi/blob/main/specification/draft-01.md" target="_blank" rel="noreferrer">Draft 01 ↗</a></div>
+  </div></header>
+  <main class="wrap">
+    <div class="heading line">
+      <div><h1>Access flow</h1><p>Follow one integration from a goal to a verified grant.</p></div>
+      <button id="restart" class="secondary" title="Start over with the same goal and settings"><span aria-hidden="true">↻</span> Restart</button>
+    </div>
+    <div role="alert" id="error" hidden></div>
+    <section class="track" aria-label="Progress">
+      <ol>
+        <li><span>01</span>Discovery</li><li><span>02</span>Admission</li>
+        <li><span>03</span>Approval</li><li><span>04</span>Provisioning</li>
+        <li><span>05</span>Verification</li><li><span>06</span>Grant</li>
+      </ol>
+    </section>
+    <div class="columns">
+      <section class="box setup">
+        <div class="line"><h2>Integration goal</h2><label class="picker">Examples ▾<select id="example" aria-label="Choose an example"></select></label></div>
+        <form id="form">
+          <textarea id="goal" aria-label="Integration goal" maxlength="512" rows="2" required></textarea>
+          <div class="line hints"><span id="planner"></span><small>Synthetic data only</small></div>
+          <div class="roles">
+            <fieldset aria-describedby="mode-help">
+              <legend>Approval</legend>
+              <div class="modes">
+                <label><input type="radio" name="approval" value="manual" checked><span>Manual</span></label>
+                <label><input type="radio" name="approval" value="delegated"><span>Delegated</span></label>
+              </div>
+            </fieldset>
+            <fieldset aria-describedby="mode-help">
+              <legend>Provisioning</legend>
+              <div class="modes">
+                <label><input type="radio" name="provisioning" value="manual" checked><span>Manual</span></label>
+                <label><input type="radio" name="provisioning" value="delegated"><span>Delegated</span></label>
+              </div>
+            </fieldset>
+          </div>
+          <p id="mode-help" aria-live="polite"></p>
+          <label for="test">Simulation scenario</label>
+          <select id="test">
+            <option value="exact">Exact permissions</option>
+            <option value="unadmitted">Unadmitted subject</option>
+            <option value="broader">Excess permissions</option>
+            <option value="failure">Missing IAM rights</option>
+          </select>
+          <button type="submit" class="primary" id="generate">Prepare request <span aria-hidden="true">→</span></button>
+        </form>
+      </section>
+      <section class="box review" aria-label="Current request" aria-live="polite">
+        <div class="line"><div class="eyebrow" id="actor">Host</div><div class="badge" id="access">Access locked</div></div>
+        <h2 id="stage">Preparing the request…</h2>
+        <p id="help"></p>
+        <dl id="detail"></dl>
+        <output id="result" hidden></output>
+        <p id="edited" hidden>Settings changed. Prepare a new request to review these changes.</p>
+        <div class="actions" id="actions"></div>
+      </section>
+    </div>
+    <section class="box inspect">
+      <div class="line"><h2>Inspector</h2>
+        <div class="tools"><button id="copy">Copy JSON</button><button id="download">Download ↓</button></div>
+      </div>
+      <div class="tabs" role="group" aria-label="Inspector">
+        <button data-tab="request" aria-pressed="true">Request</button>
+        <button data-tab="trust" aria-pressed="false">Trust</button>
+        <button data-tab="decisions" aria-pressed="false">Decisions <small id="count"></small></button>
+        <button data-tab="artifact" aria-pressed="false">integration.json</button>
+        <button data-tab="installed" aria-pressed="false">Effective permissions</button>
+      </div>
+      <pre id="json" tabindex="0" aria-label="JSON"></pre>
+    </section>
+    <footer>OASI · Open Agent-Service Integration
+      <a href="/brand/fonts/licenses.txt" target="_blank" rel="noreferrer">Font licenses</a>
+      <span>Isolated session · No cloud calls</span>
+    </footer>
+  </main>
+</body>
+</html>

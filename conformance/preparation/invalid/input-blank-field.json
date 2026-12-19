@@ -1,0 +1,10 @@
+{
+  "version": "draft-01",
+  "kind": "input_response",
+  "id": "setup-1",
+  "revision": 1,
+  "step": 1,
+  "field": " ",
+  "action": "answer",
+  "value": "project-a"
+}

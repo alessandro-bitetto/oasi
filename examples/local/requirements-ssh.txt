@@ -1,0 +1,2 @@
+# Optional SSH public-key build inspections over SFTP.
+paramiko==5.1.0

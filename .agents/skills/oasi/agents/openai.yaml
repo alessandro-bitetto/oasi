@@ -1,0 +1,4 @@
+interface:
+  display_name: "OASI"
+  short_description: "Propose native permissions for an isolated integration"
+  default_prompt: "Use $oasi to design the integration for my goal and request only the permissions the isolated Subject lacks."

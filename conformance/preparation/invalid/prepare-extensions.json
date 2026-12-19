@@ -1,0 +1,13 @@
+{
+  "version": "draft-01",
+  "kind": "prepare",
+  "id": "setup-1",
+  "revision": 1,
+  "participant": "urn:example:participant:setup",
+  "activity": "authority-setup",
+  "profile": "urn:oasi:provisioning-plan:v1",
+  "features": [
+    "urn:oasi:input:v1"
+  ],
+  "extensions": {}
+}

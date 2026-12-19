@@ -1,0 +1,9 @@
+{
+  "authority": "urn:oasi:authority:alessandro",
+  "provisioner": "urn:oasi:provisioner:local",
+  "approval": "manual",
+  "provisioning": "manual",
+  "operator_language": "it",
+  "interface": "terminal",
+  "policy": "ask-every-time"
+}

@@ -1,0 +1,80 @@
+{
+  "version": "draft-01",
+  "kind": "request",
+  "id": "plan-use",
+  "revision": 1,
+  "service": "urn:example:service",
+  "subject": "urn:example:island:1",
+  "goal": "Check the use plan shape",
+  "phase": "use",
+  "integration": {
+    "source": "inferred",
+    "capability": "access",
+    "evidence": ["urn:example:reference"],
+    "files": [],
+    "method": {
+      "profile": "urn:oasi:provisioning-plan:v1",
+      "authentication": {"method": "http.bearer"},
+      "parameters": {
+        "account": "a",
+        "principal": "p",
+        "ttl_seconds": 60,
+        "plan": {
+          "review": [
+            {
+              "operation": "View current delegation",
+              "reference": "urn:example:reference#delegation",
+              "manual": {
+                "where": "Account a > Access > Current delegation",
+                "instruction": "Check who can assign and revoke right on urn:example:resource. Confirm p is dedicated to this integration.",
+                "expected": "The operator has both powers and p has no existing rights. Stop if either check fails."
+              }
+            }
+          ],
+          "apply": [
+            {
+              "operation": "Create temporary assignment",
+              "parameters": {
+                "principal": "p",
+                "resource": "urn:example:resource",
+                "action": "right",
+                "expires_at": "approved deadline"
+              },
+              "reference": "urn:example:reference#temporary-assignment",
+              "manual": {
+                "where": "Account a > Access > Temporary assignments > New",
+                "instruction": "Assign only right on urn:example:resource to p. Set expires_at to the deadline shown at approval.",
+                "expected": "Record the returned assignment ID. Stop if the service cannot enforce the deadline."
+              }
+            }
+          ],
+          "verify": [
+            {
+              "operation": "List effective permissions",
+              "parameters": {"principal": "p", "include_inherited": true},
+              "reference": "urn:example:reference#effective-permissions",
+              "manual": {
+                "where": "Account a > Principals > p > Effective permissions",
+                "instruction": "Refresh the list, include inherited permissions and compare each entry with the approval.",
+                "expected": "Only right on urn:example:resource appears for p. Stop if it is missing, broader or valid past the deadline."
+              }
+            }
+          ],
+          "revoke": [
+            {
+              "operation": "Remove temporary assignment",
+              "parameters": {"assignment_id": "ID returned by Create temporary assignment"},
+              "reference": "urn:example:reference#remove-assignment",
+              "manual": {
+                "where": "Account a > Access > Temporary assignments",
+                "instruction": "Remove only the recorded assignment ID if present. Refresh effective permissions for p.",
+                "expected": "The assignment is absent and p has no remaining rights. Report any discrepancy."
+              }
+            }
+          ]
+        }
+      },
+      "requires": [{"resource": "urn:example:resource", "action": "right"}]
+    }
+  }
+}

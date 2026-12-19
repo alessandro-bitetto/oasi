@@ -1,0 +1,29 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "Example calendar", "version": "1.0" },
+  "servers": [{ "url": "https://calendar.example" }],
+  "components": {"securitySchemes": {"reader": {"type": "http", "scheme": "bearer"}}},
+  "security": [{"reader": []}],
+  "paths": {
+    "/availability": {
+      "get": {
+        "operationId": "getAvailability",
+        "responses": {
+          "200": {
+            "description": "Whether a slot is available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "available": { "type": "boolean", "description": "Check if the calendar has a free slot." } },
+                  "required": ["available"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

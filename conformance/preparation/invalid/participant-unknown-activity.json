@@ -1,0 +1,11 @@
+{
+  "version": "draft-01",
+  "kind": "participant",
+  "participant": "urn:example:participant:setup",
+  "activity": "administrator",
+  "profile": "urn:oasi:provisioning-plan:v1",
+  "features": [
+    "urn:oasi:input:v1"
+  ],
+  "expires_at": 200
+}

@@ -1,0 +1,13 @@
+{
+  "version": "draft-01",
+  "kind": "input_required",
+  "id": "setup-1",
+  "revision": 1,
+  "step": 1,
+  "field": "account",
+  "reason": "Which project should this Authority cover?",
+  "choices": [
+    "project-a",
+    " "
+  ]
+}

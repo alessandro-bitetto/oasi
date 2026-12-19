@@ -1,0 +1,728 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/alessandro-bitetto/oasi/main/schemas/oasi.schema.json",
+  "title": "OASI draft-01 message",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/service"
+    },
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/decision"
+    },
+    { "$ref": "#/$defs/participant" },
+    { "$ref": "#/$defs/prepare" },
+    { "$ref": "#/$defs/input_required" },
+    { "$ref": "#/$defs/input_response" },
+    { "$ref": "#/$defs/prepared" }
+  ],
+  "$defs": {
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "uri": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:",
+      "not": {
+        "pattern": "\\s"
+      }
+    },
+    "httpsEndpoint": {
+      "$ref": "#/$defs/uri",
+      "type": "string",
+      "pattern": "^https://(?:\\[[^\\]]+\\]|[^/?#@:]+)(?::[0-9]+)?(?:[/?][^#]*)?$"
+    },
+    "positiveSafeInteger": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "activity": {
+      "enum": ["authority-setup", "designer", "authority", "provisioner", "verifier", "subject"]
+    },
+    "features": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/uri" }
+    },
+    "participant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "participant", "activity", "profile", "features", "expires_at"],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "participant" },
+        "participant": { "$ref": "#/$defs/uri" },
+        "activity": { "$ref": "#/$defs/activity" },
+        "profile": { "$ref": "#/$defs/uri" },
+        "features": { "$ref": "#/$defs/features" },
+        "expires_at": { "$ref": "#/$defs/positiveSafeInteger" }
+      }
+    },
+    "prepare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "id", "revision", "participant", "activity", "profile", "features"],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "prepare" },
+        "id": { "$ref": "#/$defs/text" },
+        "revision": { "$ref": "#/$defs/positiveSafeInteger" },
+        "participant": { "$ref": "#/$defs/uri" },
+        "activity": { "$ref": "#/$defs/activity" },
+        "profile": { "$ref": "#/$defs/uri" },
+        "features": { "$ref": "#/$defs/features" }
+      }
+    },
+    "input_required": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "id", "revision", "step", "field", "reason", "choices"],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "input_required" },
+        "id": { "$ref": "#/$defs/text" },
+        "revision": { "$ref": "#/$defs/positiveSafeInteger" },
+        "step": { "$ref": "#/$defs/positiveSafeInteger" },
+        "field": { "$ref": "#/$defs/text" },
+        "reason": { "$ref": "#/$defs/text" },
+        "choices": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/text" }
+        }
+      }
+    },
+    "input_response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "id", "revision", "step", "field", "action"],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "input_response" },
+        "id": { "$ref": "#/$defs/text" },
+        "revision": { "$ref": "#/$defs/positiveSafeInteger" },
+        "step": { "$ref": "#/$defs/positiveSafeInteger" },
+        "field": { "$ref": "#/$defs/text" },
+        "action": { "enum": ["answer", "decline", "cancel"] },
+        "value": { "$ref": "#/$defs/text" }
+      },
+      "if": { "properties": { "action": { "const": "answer" } } },
+      "then": { "required": ["value"] },
+      "else": { "properties": { "value": false } }
+    },
+    "prepared": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "id", "revision"],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "prepared" },
+        "id": { "$ref": "#/$defs/text" },
+        "revision": { "$ref": "#/$defs/positiveSafeInteger" }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/uri"
+      },
+      "additionalProperties": true
+    },
+    "critical": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/uri"
+      }
+    },
+    "mode": { "enum": ["manual", "delegated"] },
+    "account": {
+      "type": "string",
+      "minLength": 1,
+      "not": { "pattern": "^\\s|\\s$|[\\u0000-\\u001f\\u007f-\\u009f\\u2028-\\u202e\\u2066-\\u2069]" }
+    },
+    "authority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "kind", "authority", "service", "account", "phase", "approval", "provisioning"],
+      "properties": {
+        "version": { "const": "draft-01" },
+        "kind": { "const": "authority" },
+        "authority": { "$ref": "#/$defs/uri" },
+        "service": { "$ref": "#/$defs/uri" },
+        "account": { "$ref": "#/$defs/account" },
+        "phase": { "enum": ["build", "use"] },
+        "approval": { "$ref": "#/$defs/mode" },
+        "provisioning": { "$ref": "#/$defs/mode" }
+      }
+    },
+    "permission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource",
+        "action"
+      ],
+      "properties": {
+        "resource": {
+          "$ref": "#/$defs/uri"
+        },
+        "action": {
+          "$ref": "#/$defs/text"
+        },
+        "constraints": {
+          "type": "object"
+        }
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/permission"
+      }
+    },
+    "isProvisioningPlan": {
+      "required": ["profile"],
+      "properties": {
+        "profile": { "const": "urn:oasi:provisioning-plan:v1" }
+      }
+    },
+    "planStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["operation", "reference", "manual"],
+      "properties": {
+        "operation": { "$ref": "#/$defs/text" },
+        "parameters": { "type": "object" },
+        "reference": { "$ref": "#/$defs/text" },
+        "command": { "$ref": "#/$defs/planCommand" },
+        "manual": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["where", "instruction", "expected"],
+          "properties": {
+            "where": { "$ref": "#/$defs/text" },
+            "instruction": { "$ref": "#/$defs/text" },
+            "expected": { "$ref": "#/$defs/text" }
+          }
+        }
+      }
+    },
+    "planSteps": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/planStep" }
+    },
+    "planCommand": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^(?:[\"#%'-:=?-\\[\\]-_a-\\{\\}~]|<[A-Z][A-Z0-9_]{0,63}>)(?:(?: |[\"#%'-:=?-\\[\\]-_a-\\{\\}~]|<[A-Z][A-Z0-9_]{0,63}>)*(?:[\"#%'-:=?-\\[\\]-_a-\\{\\}~]|<[A-Z][A-Z0-9_]{0,63}>))?$",
+      "not": { "pattern": "[^ -~]" }
+    },
+    "planEnforcer": { "enum": ["service", "host"] },
+    "planEnforcement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expiry", "verification", "removal"],
+      "properties": {
+        "expiry": { "$ref": "#/$defs/planEnforcer" },
+        "verification": { "$ref": "#/$defs/planEnforcer" },
+        "removal": { "$ref": "#/$defs/planEnforcer" }
+      },
+      "not": {
+        "properties": {
+          "expiry": { "const": "service" },
+          "verification": { "const": "service" },
+          "removal": { "const": "service" }
+        }
+      }
+    },
+    "planParameters": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["account", "principal", "ttl_seconds", "plan"],
+      "properties": {
+        "account": { "$ref": "#/$defs/text" },
+        "principal": { "$ref": "#/$defs/text" },
+        "ttl_seconds": { "$ref": "#/$defs/positiveSafeInteger" },
+        "enforcement": { "$ref": "#/$defs/planEnforcement" },
+        "plan": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["review", "apply", "verify", "revoke"],
+          "properties": {
+            "review": { "$ref": "#/$defs/planSteps" },
+            "apply": { "$ref": "#/$defs/planSteps" },
+            "verify": { "$ref": "#/$defs/planSteps" },
+            "revoke": { "$ref": "#/$defs/planSteps" },
+            "inspect": { "$ref": "#/$defs/planStep" }
+          }
+        }
+      }
+    },
+    "authentication": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method"],
+          "properties": {
+            "method": { "enum": ["http.bearer", "http.basic", "ssh.public_key", "tls.client_certificate"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "header"],
+          "properties": {
+            "method": { "const": "http.api_key" },
+            "header": { "enum": ["X-Auth-Token", "X-API-Key", "Api-Key"] }
+          }
+        }
+      ]
+    },
+    "noNestedAuthentication": {
+      "not": { "type": "object", "required": ["authentication"] },
+      "additionalProperties": { "$ref": "#/$defs/noNestedAuthentication" },
+      "items": { "$ref": "#/$defs/noNestedAuthentication" }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "profile",
+        "parameters",
+        "requires"
+      ],
+      "properties": {
+        "profile": {
+          "$ref": "#/$defs/uri"
+        },
+        "authentication": { "$ref": "#/$defs/authentication" },
+        "parameters": {
+          "type": "object",
+          "$ref": "#/$defs/noNestedAuthentication"
+        },
+        "requires": {
+          "$ref": "#/$defs/permissions"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "profile": { "const": "urn:oasi:trial:once:v1" } } },
+          "then": {
+            "properties": { "parameters": { "properties": { "auth": { "enum": ["public", "token"] } } } },
+            "if": {
+              "properties": { "parameters": { "required": ["auth"], "properties": { "auth": { "const": "token" } } } }
+            },
+            "then": {
+              "required": ["authentication"],
+              "properties": {
+                "authentication": { "properties": { "method": { "enum": ["http.bearer", "http.api_key"] } } }
+              }
+            },
+            "else": { "not": { "required": ["authentication"] } }
+          },
+          "else": {
+            "if": {
+              "properties": { "profile": { "enum": ["urn:oasi:trial:recurring:v1", "urn:oasi:example:local-scalar:v1"] } }
+            },
+            "then": {
+              "not": { "required": ["authentication"] },
+              "properties": { "parameters": { "not": { "required": ["auth"] } } }
+            },
+            "else": { "required": ["authentication"] }
+          }
+        }
+      ],
+      "if": { "$ref": "#/$defs/isProvisioningPlan" },
+      "then": {
+        "properties": {
+          "parameters": { "$ref": "#/$defs/planParameters" },
+          "requires": { "minItems": 1 }
+        }
+      }
+    },
+    "capability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "description",
+        "methods"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "methods": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/method"
+          }
+        }
+      }
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "service",
+        "capabilities"
+      ],
+      "properties": {
+        "version": {
+          "const": "draft-01"
+        },
+        "kind": {
+          "const": "service"
+        },
+        "service": {
+          "$ref": "#/$defs/uri"
+        },
+        "access_endpoint": {
+          "$ref": "#/$defs/httpsEndpoint"
+        },
+        "capabilities": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/capability"
+          }
+        },
+        "extensions": {
+          "$ref": "#/$defs/extensions",
+          "properties": {
+            "urn:oasi:authorities:v1": {
+              "description": "Untrusted candidates. Each entry must name this exact service.",
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/authority" }
+            }
+          }
+        },
+        "critical": {
+          "$ref": "#/$defs/critical",
+          "not": { "contains": { "const": "urn:oasi:authorities:v1" } }
+        }
+      }
+    },
+    "workspacePath": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "not": {
+        "pattern": "(^|/)\\.{1,2}(/|$)|\\s"
+      }
+    },
+    "integration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "capability",
+        "method",
+        "evidence",
+        "files"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "native",
+            "inferred"
+          ]
+        },
+        "capability": {
+          "$ref": "#/$defs/text"
+        },
+        "method": {
+          "$ref": "#/$defs/method"
+        },
+        "evidence": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "files": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/workspacePath"
+          }
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "id",
+        "revision",
+        "service",
+        "goal",
+        "phase",
+        "integration"
+      ],
+      "properties": {
+        "version": {
+          "const": "draft-01"
+        },
+        "kind": {
+          "const": "request"
+        },
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "revision": {
+          "$ref": "#/$defs/positiveSafeInteger"
+        },
+        "service": {
+          "$ref": "#/$defs/uri"
+        },
+        "subject": {
+          "$ref": "#/$defs/uri"
+        },
+        "goal": {
+          "$ref": "#/$defs/text"
+        },
+        "phase": {
+          "enum": [
+            "build",
+            "use"
+          ]
+        },
+        "integration": {
+          "$ref": "#/$defs/integration"
+        },
+        "extensions": {
+          "$ref": "#/$defs/extensions"
+        },
+        "critical": {
+          "$ref": "#/$defs/critical"
+        }
+      },
+      "if": {
+        "properties": {
+          "integration": {
+            "properties": {
+              "method": { "$ref": "#/$defs/isProvisioningPlan" }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": ["subject"],
+        "properties": {
+          "integration": {
+            "properties": {
+              "capability": { "const": "access" }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "integration": {
+              "properties": {
+                "method": {
+                  "properties": {
+                    "parameters": {
+                      "properties": {
+                        "plan": { "required": ["inspect"] }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "then": { "properties": { "phase": { "const": "build" } } },
+        "else": { "properties": { "phase": { "const": "use" } } }
+      }
+    },
+    "grant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "handle",
+        "permissions",
+        "expires_at"
+      ],
+      "properties": {
+        "handle": {
+          "$ref": "#/$defs/text"
+        },
+        "permissions": {
+          "$ref": "#/$defs/permissions"
+        },
+        "expires_at": {
+          "$ref": "#/$defs/positiveSafeInteger",
+          "description": "Expiration time in seconds since the Unix epoch."
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "kind",
+        "id",
+        "revision",
+        "service",
+        "authority",
+        "status"
+      ],
+      "properties": {
+        "version": {
+          "const": "draft-01"
+        },
+        "kind": {
+          "const": "decision"
+        },
+        "id": {
+          "$ref": "#/$defs/text"
+        },
+        "revision": {
+          "$ref": "#/$defs/positiveSafeInteger"
+        },
+        "service": {
+          "$ref": "#/$defs/uri"
+        },
+        "subject": {
+          "$ref": "#/$defs/uri"
+        },
+        "authority": {
+          "$ref": "#/$defs/uri"
+        },
+        "provisioner": {
+          "$ref": "#/$defs/uri"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "offered",
+            "denied",
+            "approved",
+            "provisioning",
+            "verified",
+            "granted",
+            "failed"
+          ]
+        },
+        "reason": {
+          "$ref": "#/$defs/text"
+        },
+        "grant": {
+          "$ref": "#/$defs/grant"
+        },
+        "offer": {
+          "$ref": "#/$defs/permissions"
+        },
+        "extensions": {
+          "$ref": "#/$defs/extensions"
+        },
+        "critical": {
+          "$ref": "#/$defs/critical"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "granted"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "grant"
+            ]
+          },
+          "else": {
+            "properties": {
+              "grant": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "offered"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "offer"
+            ]
+          },
+          "else": {
+            "properties": {
+              "offer": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "approved",
+                  "provisioning",
+                  "verified",
+                  "granted",
+                  "failed"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "provisioner"
+            ]
+          },
+          "else": {
+            "properties": {
+              "provisioner": false
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "failed"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

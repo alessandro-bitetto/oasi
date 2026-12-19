@@ -1,0 +1,19 @@
+{
+  "version": "draft-01",
+  "kind": "decision",
+  "id": "demo-1",
+  "revision": 1,
+  "service": "https://calendar.example",
+  "authority": "https://authority.example",
+  "status": "offered",
+  "reason": "Only a single read is available.",
+  "offer": [
+    {
+      "resource": "https://calendar.example/availability",
+      "action": "read",
+      "constraints": {
+        "max_uses": 1
+      }
+    }
+  ]
+}

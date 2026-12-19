@@ -1,0 +1,13 @@
+[workspace]
+
+[package]
+name = "oasi-traces"
+version = "1.0.0-draft-01"
+edition = "2024"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+oasi-core = { path = "../../crates/oasi-core" }
+oasi-client = { path = "../../crates/oasi-client" }
+oasi-server = { path = "../../crates/oasi-server" }

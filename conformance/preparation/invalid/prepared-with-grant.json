@@ -1,0 +1,16 @@
+{
+  "version": "draft-01",
+  "kind": "prepared",
+  "id": "setup-1",
+  "revision": 1,
+  "grant": {
+    "handle": "demo-local",
+    "permissions": [
+      {
+        "resource": "https://calendar.example/availability",
+        "action": "read"
+      }
+    ],
+    "expires_at": 2000000000
+  }
+}

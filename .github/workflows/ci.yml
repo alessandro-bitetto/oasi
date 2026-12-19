@@ -1,0 +1,65 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Set up stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - name: Check formatting and lints
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --locked --all-targets -- -D warnings
+      - name: Test wire messages, exchanges and CLI
+        run: |
+          cargo test --workspace --locked --all-targets
+          cargo run --locked -p oasi-cli -- check-trust conformance/trust/*.json
+      - name: Validate activity instructions, scenario inputs and review checks
+        run: |
+          python3 -B conformance/instructions/check.py
+          python3 -B -m unittest discover -s conformance/instructions
+      - name: Check campaign instruments without running a model
+        run: python3 -B -m unittest discover -s conformance/campaign
+      - name: Check the Playground script
+        run: node --check crates/oasi-playground/web/app.js
+      - name: Test the operator probe offline
+        run: python3 -m unittest discover -s examples/scaleway
+      - name: Test the local Authority and loopback provider
+        run: |
+          cargo build --locked -p oasi-cli --example broker
+          python3 -m venv "$RUNNER_TEMP/oasi-local"
+          "$RUNNER_TEMP/oasi-local/bin/python" -m pip install -r examples/local/requirements-ssh.txt
+          "$RUNNER_TEMP/oasi-local/bin/python" -B -m unittest discover -s examples/local
+      - name: Check JSON Schema conformance
+        run: |
+          python3 -m venv "$RUNNER_TEMP/oasi-venv"
+          "$RUNNER_TEMP/oasi-venv/bin/python" -m pip install 'jsonschema[format]>=4.22,<5'
+          "$RUNNER_TEMP/oasi-venv/bin/python" conformance/check.py
+      - name: Check optional preparation and replay the access baseline
+        run: |
+          python3 -B conformance/interop/baseline.py
+          cargo build --locked -p oasi-cli --example preparation --example interop
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B conformance/preparation/check.py
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B conformance/preparation/interop.py
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B conformance/preparation/usage.py
+      - name: Simulate draft-01 tasks, verify effects and run negative controls
+        run: |
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B -m unittest discover -s conformance/simulations
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B conformance/simulations/simulate.py --report target/simulations.json --html target/simulations.html
+      - name: Compare draft-01 decisions and simulated effects across hosts
+        run: |
+          cargo build --locked -p oasi-cli --example interop
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B conformance/interop/run.py
+          "$RUNNER_TEMP/oasi-venv/bin/python" -B conformance/interop/delegation.py

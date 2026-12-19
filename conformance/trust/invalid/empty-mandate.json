@@ -1,0 +1,15 @@
+{
+  "kind": "mandate",
+  "version": "draft-01",
+  "id": "urn:example:mandate:1",
+  "owner": "urn:example:owner",
+  "authority": "urn:example:authority",
+  "provisioner": "urn:example:provisioner",
+  "service": "urn:example:service",
+  "account": "a",
+  "phase": "use",
+  "approval": "delegated",
+  "provisioning": "delegated",
+  "permissions": [],
+  "expires_at": 4102444800
+}

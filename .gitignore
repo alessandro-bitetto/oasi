@@ -1,0 +1,10 @@
+/target/
+/output/pdf/
+.DS_Store
+.env
+.env.*
+/.venv/
+/calendar-workspace/
+__pycache__/
+
+/oasi-results/

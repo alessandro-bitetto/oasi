@@ -1,0 +1,2 @@
+# Optional, for a PostgreSQL service outside the disposable lab
+psycopg[binary]==3.3.10

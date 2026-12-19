@@ -1,0 +1,91 @@
+{
+  "version": "draft-01",
+  "kind": "request",
+  "id": "plan-host-enforced",
+  "revision": 1,
+  "service": "urn:example:orders",
+  "subject": "urn:example:island:1",
+  "goal": "Read the open orders of customer c. The service issues one kind of token, which reads the whole account of customer c. The token never expires, the service shows no list of what a token may do and only the service's operator can delete it.",
+  "phase": "use",
+  "integration": {
+    "source": "inferred",
+    "capability": "access",
+    "evidence": ["urn:example:orders-guide"],
+    "files": [],
+    "method": {
+      "profile": "urn:oasi:provisioning-plan:v1",
+      "authentication": {"method": "http.bearer"},
+      "parameters": {
+        "account": "c",
+        "principal": "reader-island-1",
+        "ttl_seconds": 86400,
+        "enforcement": {
+          "expiry": "host",
+          "verification": "host",
+          "removal": "host"
+        },
+        "plan": {
+          "review": [
+            {
+              "operation": "Confirm token contact",
+              "reference": "urn:example:orders-guide#tokens",
+              "manual": {
+                "where": "Your service agreement for customer c",
+                "instruction": "Check that you are the contact who may request API tokens for customer c and that no token labelled reader-island-1 was requested before.",
+                "expected": "You are that contact and the label is unused. Stop otherwise."
+              }
+            }
+          ],
+          "apply": [
+            {
+              "operation": "Request API token",
+              "parameters": {"label": "reader-island-1"},
+              "reference": "urn:example:orders-guide#request-token",
+              "manual": {
+                "where": "The operator's support channel named in the agreement",
+                "instruction": "Ask the operator for one read token for customer c labelled reader-island-1. When it arrives, enter its value only in the host's protected field and delete the message that carried it.",
+                "expected": "One token with that label and no expiry. The host holds the only copy."
+              }
+            }
+          ],
+          "verify": [
+            {
+              "operation": "GET /customers/c/orders",
+              "parameters": {"state": "open"},
+              "reference": "urn:example:orders-guide#list-orders",
+              "manual": {
+                "where": "The host's integration channel",
+                "instruction": "Have the host read the open orders of customer c with the new token.",
+                "expected": "The read succeeds. Stop on any refusal."
+              }
+            },
+            {
+              "operation": "HEAD /customers/d/orders",
+              "reference": "urn:example:orders-guide#list-orders",
+              "manual": {
+                "where": "The host's integration channel",
+                "instruction": "Have the host send the same request for customer d, which the approval does not cover, as HEAD so that only the status returns.",
+                "expected": "The request is refused. Stop if it succeeds. Every other right of the token stays unknown."
+              }
+            }
+          ],
+          "revoke": [
+            {
+              "operation": "Request token deletion",
+              "parameters": {"label": "reader-island-1"},
+              "reference": "urn:example:orders-guide#delete-token",
+              "manual": {
+                "where": "The operator's support channel named in the agreement",
+                "instruction": "Ask the operator to delete the token labelled reader-island-1. Then have the host repeat the read for customer c with its sealed copy.",
+                "expected": "The read is refused and the host destroys its copy. Until then removal is unconfirmed and the token stays unusable in the host."
+              }
+            }
+          ]
+        }
+      },
+      "requires": [
+        {"resource": "urn:example:orders:customer:c", "action": "read-token"}
+      ]
+    }
+  }
+}

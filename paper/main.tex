@@ -1,0 +1,296 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[letterpaper,left=1.16in,right=1.16in,top=1.12in,bottom=1.08in,
+  headheight=14pt,headsep=17pt,footskip=32pt]{geometry}
+\usepackage{amsmath,amssymb,booktabs,array,microtype,fancyhdr,tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage{hyperref}
+\definecolor{ink}{HTML}{182B3D}
+\definecolor{accent}{HTML}{006862}
+\definecolor{muted}{HTML}{40566B}
+\definecolor{mist}{HTML}{EBF5F3}
+\definecolor{warm}{HTML}{853C20}
+\hypersetup{colorlinks=true,urlcolor=accent,citecolor=accent,linkcolor=accent,
+  pdftitle={Verifying Access for Agent-Designed Service Integrations with OASI},
+  pdfauthor={Alessandro Bitetto},pdfsubject={Open Agent-Service Integration, draft-01}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{muted}Open Agent-Service Integration}
+\fancyhead[R]{\small\sffamily\color{muted}Alessandro Bitetto}
+\fancyfoot[L]{\small\sffamily\color{muted}OASI \enspace/\enspace draft-01}
+\fancyfoot[R]{\sffamily\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\fancypagestyle{first}{\fancyhead{}\renewcommand{\headrulewidth}{0pt}}
+\setlength{\parskip}{4pt plus 0.6pt minus 0.5pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{1.25em}
+\raggedbottom
+\newcommand{\lead}[1]{\textbf{\color{ink}#1}\enspace}
+\newcommand{\st}[1]{\texttt{#1}}
+\newcommand{\hd}[1]{\refstepcounter{section}\par{\Large\sffamily\bfseries\color{ink}\thesection\quad #1\par}\vspace{2pt}}
+\newcommand{\subhd}[1]{\par\vspace{4pt}{\large\sffamily\bfseries\color{ink}#1\par}}
+\newcommand{\captext}[2]{\par\begingroup\small\color{muted}\textbf{\color{accent}#1.}\enspace #2\par\endgroup}
+\newcommand{\qedmark}{\unskip\nobreak\hfill\(\square\)}
+\newcommand{\spec}{\href{https://github.com/alessandro-bitetto/oasi/tree/draft-01}{\texttt{draft-01}}}
+\begin{document}
+\thispagestyle{first}
+{\sffamily\small\bfseries\color{accent}PROTOCOL DESIGN \enspace/\enspace DECEMBER 2026\par}
+\vspace{5pt}
+{\sffamily\bfseries\color{ink}\fontsize{22}{26}\selectfont
+Verifying Access for Agent-Designed\\Service Integrations with OASI\par}
+\vspace{5pt}
+{\large Alessandro Bitetto\par}
+\vspace{7pt}
+{\color{accent}\hrule height 0.85pt}
+\vspace{7pt}
+\begingroup\small
+\lead{Abstract}
+An agent asked for a database health check may select an API that also returns the database engine and configuration. An owner can approve a single field while an installer exposes the entire response. Open Agent-Service Integration (OASI) is a proposed protocol for binding a goal, an integration method and its required permissions to one revision. It separates approval, provisioning, verification and grant issuance. We characterize the decision sequences that can yield a candidate grant and give a condition under which a verifier can distinguish exact access from a mismatched installation. We test the draft-01 Rust client on 768 distinct decision prefixes through length six and 59 additional checks, finding no disagreement with the specified expectations. In 27 simulated scenarios the host rejects all seven installations that lose a required field constraint. A separate fault injection experiment produces identical grant transcripts for four different access configurations. A client can therefore check the order and declared scope of a grant. Establishing what the integration actually exposes requires independent evidence from the host.
+\par\endgroup
+\vspace{6pt}
+
+\hd{The first access problem}
+
+Consider a monitoring agent that has never used a particular cloud provider. The operator asks whether one database is ready. From an API description the agent finds an instance endpoint. It proposes a small adapter that returns only \st{status}. The operator agrees. Which identity can install that adapter, and how can the agent's host tell whether it exposes anything else?
+
+At first use an administrator may have to sign in at the provider. On later requests an installer may already hold delegated rights. A policy can approve the same read in either case. The distinction matters when no installer has sufficient rights, or when a successful installation leaves the agent able to read a second field. Both outcomes are compatible with the same approval.
+
+OASI draft-01~\cite{oasi} makes the proposed method the unit of review. A service can support several independent integrations. An agent reading a health signal and another inspecting a database engine can propose different methods for the same endpoint. Changing the method requires a fresh decision.
+
+\lead{Trust model.} We treat proposals, generated files and inferences about an API as untrusted. We assume authenticated messages, a host that controls the subject's path to the service, and a clock the agent cannot change. We first assume that the host can measure the installed scope. We then relax that assumption and ask what a mistaken verifier could cause a client to accept.
+
+This paper asks which parts of that decision a client can check from messages alone. We give an argument about accepted traces, identify an information requirement for the host, and test the distinction with the reference implementation. The experiments use synthetic data and deterministic planning.
+
+\newpage
+
+\hd{What the participants agree to}
+
+\lead{Discovery.} The host is the platform that runs the integration. It supplies trusted service metadata or permits the agent to consult other evidence. A native proposal selects one complete method from a \st{service} message. An inferred proposal can use an existing OpenAPI description~\cite{openapi}. In the latter case the host must check the proposed method independently. A specification of response fields says little about which fields the caller can be prevented from reading.
+
+\lead{Proposal.} The \st{request} identifies a goal, service, phase and capability. Its method specifies a profile, parameters and an ordered list of required permissions. A profile defines the meaning of its parameters and constraints. For a database instance at resource \(u\), the illustrative JSON field profile describes a GET with the following requirement.
+\[
+ R = [\, (u,\ \text{read},\ \{\text{field} \mapsto \text{status}\}) \,].
+\]
+The goal helps the reviewer judge whether the method is appropriate. The permission list gives the verifier a concrete target. An agent may write code, configuration and tests in a host-provided workspace. The request names files and evidence by reference. A \st{build} grant for reading private documentation cannot authorize a \st{use} request to query the database.
+
+\lead{Binding.} For each request identifier and revision, the host binds the immutable proposal to the authenticated actor, represented subject, evidence and artifact snapshot. The actor might be an engineer submitting a request for a scheduled agent. A different actor or subject requires a new identifier. A higher revision supersedes the earlier one. An offer of different permissions closes the current revision, so accepting the offer requires another proposal.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,
+ stage/.style={draw=accent,fill=mist,rounded corners=2pt,minimum width=3.35cm,minimum height=8mm,text=ink,font=\sffamily\bfseries\small},
+ who/.style={font=\sffamily\footnotesize,text=muted},
+ edge/.style={->,draw=accent,semithick}]
+\node[stage] (a) at (0,0) {Approved};
+\node[stage] (p) at (3.92,0) {Provisioning};
+\node[stage] (v) at (7.84,0) {Verified};
+\node[stage,fill=accent,text=white] (g) at (11.76,0) {Granted};
+\node[who] at (0,.71) {Authority};
+\node[who] at (3.92,.71) {Provisioner};
+\node[who] at (7.84,.71) {Host verifier};
+\node[who] at (11.76,.71) {Host issuer};
+\draw[edge] (a) -- (p);
+\draw[edge] (p) -- (v);
+\draw[edge] (v) -- (g);
+\foreach \x in {0,3.92,7.84} \draw[warm] (\x,-.4) -- (\x,-.7);
+\draw[warm] (0,-.7) -- (7.84,-.7);
+\draw[->,warm] (3.92,-.7) -- (3.92,-1.03);
+\node[font=\sffamily\small,text=warm] at (3.92,-1.28) {Failed \enspace/\enspace withhold access and clean up};
+\node[who] at (11.76,-.77) {Candidate handle};
+\end{tikzpicture}
+\end{center}
+\captext{Figure 1}{Decisions after consent. The labels above the stages describe responsibilities. One participant can perform several roles. Failure can occur even after verification.}
+
+\lead{Authority and Provisioner.} The host chooses and authenticates each role and checks its mandate. An Authority can be a person, a policy, a service or a delegated agent. A Provisioner needs rights the provider recognizes. The same operator can fill both roles. Without a trusted Provisioner, the request must wait or end before approval. A privileged installer must validate the exact plan and keep its credentials away from agent-supplied code.
+
+\lead{Release.} Each \st{decision} identifies the exchange and Authority. From approval onward it also names the Provisioner. The host checks effective access through the integration, including inherited rights. A successful provider response alone cannot establish that scope. Only the final grant carries an opaque handle. At every use the host checks the binding, scope, expiry and revocation. Scheduling and execution remain host responsibilities. A grant records no execution result.
+\newpage
+
+\hd{What a decision trace can establish}
+
+Fix one immutable revision, a trusted Authority and a trusted Provisioner. Write \(P,A,I,V,G\) for pending, approved, provisioning, verified and granted. Let \(O,D,F\) denote offered, denied and failed. Technical incompatibilities are reported separately from authorization decisions. A trace contains only observations accepted by the client. A candidate is a grant returned to the host for live resolution.
+
+\subhd{A property of the receiving client}
+
+\lead{Proposition 1.} In a fresh draft-01 Rust exchange, the accepted observations through the first candidate have status projection
+\[
+                 P^*\, A^+\, I^+\, V^+\, G .
+\]
+The client returns at most one candidate. Its permissions equal the required list \(R\) as ordered, parsed values, and its expiry exceeds the time supplied to the client.
+
+\lead{Argument.} A candidate requires \(G\). Its only legal predecessor is \(V\). Removing exact repetitions of \(V\), the first \(V\) requires \(I\), and the first \(I\) requires \(A\). Only a sequence of pending observations can precede the first \(A\). Pending retries may change the reason. Retries of the other nonterminal stages must be identical. Every observation must match the request identifier, revision, service and expected parties where present. The client checks the permission list before recording \(G\). Recording it closes the exchange, even when the subsequent expiry check withholds the candidate. A later grant cannot reopen it.\qedmark
+
+This statement concerns a client instance. A server may return a cached terminal response to a retry. After a restart the host must recover the authenticated history or start again. A decision echoes the Subject when present and omits the actor, authentication method, phase and file contents. Reconstructing these bindings from the last message would be ambiguous.
+
+\subhd{A condition on the verifier's evidence}
+
+Fix the same proposal and all other release conditions. Let \(X\) be the possible states of an installation and its observer. Let \(E(x)\) be the set of effects and observations available to the subject through the integration in state \(x\). Reading distinct fields counts as distinct observations, even at the same endpoint. Let \(S_R\) denote the set prescribed by \(R\) under the selected profile. Define \(B=\{x\in X:E(x)=S_R\}\). A verifier sees an observation \(h(x)\), such as a policy report and evidence about a field filter.
+
+\lead{Proposition 2.} A set-theoretic rule based only on \(h\) can accept exactly the states in \(B\) if and only if
+\[
+   h(x)=h(y) \quad\Longrightarrow\quad (x\in B \ \Longleftrightarrow\ y\in B).
+\]
+\lead{Proof.} Equal observations force the same output, proving necessity. Conversely, for each reachable observation choose the membership value of any state producing it. The condition makes that value independent of the choice.\qedmark
+
+For a sound rule that may abstain, the largest safe acceptance region consists of observations \(z\) for which \(h^{-1}(z)\subseteq B\). This is an information requirement. Computing that region may itself be difficult. An approval alone groups together a working projection and one that exposes the whole record. A verifier seeing only that approval must withhold both if it wants to avoid a mistaken release.
+\newpage
+
+\hd{Testing the client against the trace language}
+
+We evaluated the Rust reference implementation at revision \spec{} using the calendar fixtures in the same revision. The request binds HTTP Bearer authentication to one availability read. No credential is sent. We fixed the client clock at Unix time \(1{,}900{,}000{,}000\) and the grant expiry at \(2{,}000{,}000{,}000\). Each of the eight decision symbols names one structurally valid fixture. We enumerated every nonempty word through length six. This bound includes the shortest grant path, a wait or retry at each possible stage in separate runs, and up to two extra observations beyond the four required stages.
+
+\lead{Oracle.} For each word we created a fresh exchange. At each position a separate function stripped leading \(P\)'s from the current prefix and collapsed runs of identical \(A\), \(I\) and \(V\). It accepted exactly the following reduced words, with a candidate only for the last one.
+\[
+ \varepsilon,\quad O,\quad D,\quad A,\quad AF,\quad AI,\quad AIF,\quad
+ AIV,\quad AIVF,\quad AIVG .
+\]
+We compared the function's prediction with the client's response at each step and stopped at the first rejection. This function uses no client transition code. Both descriptions derive from the same draft, so a shared interpretation error could survive this test.
+
+\begin{center}
+\small
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}rrrrrr@{}}
+\toprule
+Length & Words & Accepted & First errors & End in \(G\) & Error after \(G\)\\
+\midrule
+1 & 8 & 4 & 4 & 0 & 0\\
+2 & 64 & 7 & 25 & 0 & 0\\
+3 & 512 & 13 & 43 & 0 & 0\\
+4 & 4,096 & 25 & 79 & 1 & 0\\
+5 & 32,768 & 46 & 154 & 4 & 8\\
+6 & 262,144 & 79 & 289 & 10 & 96\\
+\midrule
+Total & 299,592 & 174 & 594 & 15 & 104\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\captext{Table 1}{First errors count distinct prefixes first rejected at the listed length. The last two columns count fully accepted words ending in a candidate and input words with an error after a candidate, respectively.}
+
+\lead{Counting distinct tests.} Many words stop at the same prefix. For example, every word starting with \(G\) stops immediately. Given \(a_n\) accepted words of length \(n\), with \(a_0=1\), exactly \(8a_{n-1}-a_n\) prefixes first fail at length \(n\). The run exercised 174 accepted and 594 first-error prefixes, or 768 distinct nonempty prefixes. The client and oracle agreed throughout.
+
+There is also a direct count of candidate words. At length \(n\geq4\), distribute \(n-4\) extra observations among an initial wait and the three repeatable stages of \(AIVG\). This gives \(\binom{n-1}{3}\) words, matching the counts 1, 4 and 10. In \(AIVGG\) the client returned the candidate at position four and rejected the subsequent duplicate. Rejection leaves the earlier observation intact.
+
+\lead{Payload checks.} We also checked 59 calls with individually valid decisions. All 37 changes to identifying fields or parties failed. Of eight permission cases, only the unchanged list passed. Changes included reordering two permissions and dropping a constraint. Of eight altered retries, only a new pending reason passed. Of six expiry and replay calls, only the original grant one second before expiry passed. All responses matched the expected outcomes.
+\newpage
+
+\hd{Testing the host's observation boundary}
+
+\subhd{An installation that loses a field constraint}
+
+A second experiment drove a fresh local Playground server over loopback. We crossed three reads (database status, database engine and calendar availability), three role assignments and three installation conditions. The planner matched each fixture description exactly. The test driver approved every manual and delegated request. In policy mode a fixed mandate covered only the bundled database status read.
+
+For an exact installation the simulator retained the requested field constraint. For a broader installation it retained the same resource and action but removed that constraint. The third condition simulated an installer without the necessary rights. A policy denial ended the exchange before any installation attempt.
+
+\begin{center}
+\small
+\begin{tabular*}{.96\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Decision and setup & Granted & Lost constraint & Setup failed & Denied\\
+\midrule
+Owner and operator & 3 & 3 & 3 & 0\\
+Owner and delegated installer & 3 & 3 & 3 & 0\\
+Policy and delegated installer & 1 & 1 & 1 & 6\\
+\midrule
+Total & 7 & 7 & 7 & 6\\
+\bottomrule
+\end{tabular*}
+\end{center}
+\captext{Table 2}{Outcomes for 27 synthetic runs. Both middle columns terminate in \(F\). For each grant the test attempted a read, revoked access and then attempted the read again.}
+
+Each of the seven successful reads returned just the requested field. The simulator cleared the installed list on failure and refused reads after revocation. A check limited to resource and action would miss the lost constraint. The database fixture has two fields, so the distinction affects what a caller could learn. The calendar fixture has only one. Its missing constraint still fails the structural check. This case illustrates the cost of insisting on an explicit match even when a particular response would reveal no extra field.
+
+\subhd{A verifier with an incomplete view}
+
+For a negative control we represented an installation by a subset of two calendar permissions, availability \(a\) and event details \(d\). We fixed the request to \(\{a\}\) and varied the installed set and the report independently over \(\varnothing,\{a\},\{d\},\{a,d\}\). In the notation of Section~3 a state is an installed set and a report. The test harness takes the installed set as \(E(x)\). The Rust server receives only the report \(h(x)\) at verification. On success the harness supplies the same handle and expiry to the issuer.
+
+Among the four faithful reports, only the exact installation yielded a candidate. Across all 16 combinations the four reports of \(\{a\}\) produced identical decision sequences, including equal grant values. The corresponding installations included no access, the wrong read and excess access as well as the intended read. Verification failed in the other 12 cases, including three where the actual scope was correct.
+
+This experiment deliberately breaks the trusted-observation assumption. It shows how a client can accept a perfectly ordered transcript from a mistaken host. The counts describe controlled inputs and give no estimate of the frequency of such mistakes in deployments.
+\newpage
+
+\hd{Relation to existing systems}
+
+\lead{Discovering a method.} OpenAPI describes HTTP interfaces~\cite{openapi}. The Model Context Protocol (MCP) provides tool enumeration and invocation, with an authorization flow for protected HTTP transports~\cite{mcp}. An agent could use these descriptions to prepare an OASI proposal. Liu's Internet-Draft~\cite{liu} is a closer comparison. It groups operations into advertised scenarios, describes how to obtain delegated sessions and defines runtime interaction boundaries. OASI also covers the case where the provider publishes no agent-specific advertisement. The host then bears the cost of validating an inferred method.
+
+\lead{Negotiating authority.} OAuth Rich Authorization Requests carry structured access details~\cite{rar}. GNAP describes delegation and continuation of a grant request~\cite{gnap}. McGuinness's Mission proposal ties approved tasks to the authority available for subsequent token issuance~\cite{mission}. These mechanisms could supply an authorization layer under an OASI deployment. An implementation would still need a mapping between profile constraints and enforceable rights. For example, a provider token with project-wide read scope would require a trusted intermediary to support the one-field method.
+
+\lead{Provisioning and enforcement.} Google Cloud's Privileged Access Manager already distinguishes approval, activation and activation failure~\cite{pam}. Barnett et al.~\cite{aws} show how verifying effective permissions in AWS can require reasoning over interacting policy types. Intent-Governed Access Control~\cite{igac} restricts available tools and checks effects against trusted intent. Akarma et al.~\cite{ebdp} bind authorization to a specific call at an execution gateway. OASI addresses a complementary question. Given a proposed method and its artifacts, what must participants observe before they make the integration available to the subject?
+
+\hd{Deployment implications and limits}
+
+A host can enforce the database projection with a trusted component that holds the upstream credential, binds a fixed target, and returns one field. The verifier must account for other routes through that component, such as raw error bodies. A test read returning \st{ready} establishes that one read succeeded. It leaves open whether the subject could obtain the full record on another call. If the host cannot establish the projection, it should withhold access or invite a revised request.
+
+Even perfect scope matching cannot establish that the agent asked for the least privilege needed for its goal~\cite{saltzer}. An agent might request both fields and receive exactly what it requested. Reviewers must assess the proposal itself. The prototype also leaves authentication, durable recovery, concurrent updates and provider-side cleanup to the deployment. The experiments cover a single implementation, simulated rights and a small set of profiles. They do not measure planning quality or interoperability.
+
+\lead{Conclusion.} A revision gives an operator a specific method to approve and an installer a specific target to meet. Ordered decisions let a client reject a premature grant. Whether that grant represents the intended access depends on the evidence available to the verifier. A useful interoperability test would give two independently built hosts the same profile and compare their decisions under inherited privileges and policy changes between verification and use.
+\newpage
+
+\hd{Reproducibility}
+
+The experiments use the \href{https://github.com/alessandro-bitetto/oasi/tree/draft-01}{OASI reference repository} at \spec{} and the test drivers supplied as ancillary files with this manuscript. The trace and observer programs use Rust 1.100.1 with locked dependencies. The Python 3.14 driver starts a separate Playground process on an ephemeral loopback port. All inputs are synthetic. No provider account, network service outside the machine or language model is required once the dependencies are available.
+
+Copy the contents of the ancillary directory into \st{paper/} at the root of the pinned checkout. Run these commands from the repository root. The first program reproduces Table~1. The second runs the fault injection experiment. The last two commands reproduce Table~2.
+\begingroup\small
+\begin{verbatim}
+cargo run --locked --manifest-path paper/experiment/Cargo.toml --bin oasi-traces
+cargo run --locked --manifest-path paper/experiment/Cargo.toml --bin observer
+cargo build --locked -p oasi-playground
+python3 paper/playground.py
+\end{verbatim}
+\endgroup
+
+\lead{Use of generative AI.} OpenAI Codex assisted with protocol development, experimental design, implementation, literature search and drafting this manuscript. The reported counts come from executing the test programs. The experiments use fixed inputs and deterministic checks.
+
+\begingroup
+\small
+\renewcommand{\refname}{\large\sffamily\color{ink}References}
+\begin{thebibliography}{99}
+\setlength{\itemsep}{3.5pt}
+\setlength{\parskip}{0pt}
+\bibitem{oasi} A. Bitetto.
+\href{https://github.com/alessandro-bitetto/oasi/blob/draft-01/specification/draft-01.md}{Open Agent-Service Integration (OASI), draft-01}.
+Independent working draft and Rust reference implementation, 2026.
+
+\bibitem{openapi} OpenAPI Initiative.
+\href{https://spec.openapis.org/oas/v3.1.0.html}{OpenAPI Specification v3.1.0}, 2021.
+
+\bibitem{mcp} Model Context Protocol contributors.
+Model Context Protocol, revision 2025-11-25.
+\href{https://modelcontextprotocol.io/specification/2025-11-25/server/tools}{Tools} and
+\href{https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization}{Authorization}.
+
+\bibitem{liu} D. Liu.
+\href{https://www.ietf.org/archive/id/draft-liu-oauth-scenario-discovery-authz-00.html}{Scenario-Based Service Discovery and Authorization Protocol in Agent Environments}.
+Internet-Draft, draft-liu-oauth-scenario-discovery-authz-00, November 2026. Work in progress.
+
+\bibitem{rar} T. Lodderstedt, J. Richer and B. Campbell.
+\href{https://www.rfc-editor.org/rfc/rfc9396.html}{OAuth 2.0 Rich Authorization Requests}.
+RFC 9396, May 2023. doi:10.17487/RFC9396.
+
+\bibitem{gnap} J. Richer (ed.) and F. Imbault.
+\href{https://www.rfc-editor.org/rfc/rfc9635.html}{Grant Negotiation and Authorization Protocol (GNAP)}.
+RFC 9635, October 2024. doi:10.17487/RFC9635.
+
+\bibitem{mission} K. McGuinness.
+\href{https://datatracker.ietf.org/doc/html/draft-mcguinness-oauth-mission-02}{Mission-Bound Authorization for OAuth 2.0}.
+Internet-Draft, draft-mcguinness-oauth-mission-02, November 2026. Work in progress.
+
+\bibitem{pam} Google Cloud.
+\href{https://docs.cloud.google.com/iam/docs/reference/pam/rpc/google.cloud.privilegedaccessmanager.v1}{Privileged Access Manager v1 RPC reference}, Grant.State. Accessed December 2026.
+
+\bibitem{aws} L. Barnett, L. D'Antoni, A. Goel, R. G. K{\i}c{\i}, N. Rungta, M. Southern and C. Sung.
+\href{https://doi.org/10.34727/2025/isbn.978-3-85448-084-6_25}{Modeling the AWS Authorization Engine}.
+In \emph{Formal Methods in Computer-Aided Design}, pp. 188--197, 2025.
+
+\bibitem{igac} G. Zhu and C. Wang.
+\href{https://arxiv.org/abs/2606.22916v4}{Intent-Governed Tool Authorization for AI Agents}.
+arXiv:2606.22916v4, September 2026.
+
+\bibitem{ebdp} A. Akarma, G. Ali, T. A. Syed, S. Jan and M. Arief.
+\href{https://arxiv.org/abs/2612.00103v1}{Execution-Bound Authorization for Delegated AI Agents}.
+arXiv:2612.00103v1, November 2026.
+
+\bibitem{saltzer} J. H. Saltzer and M. D. Schroeder.
+\href{https://web.mit.edu/Saltzer/www/publications/protection/}{The Protection of Information in Computer Systems}.
+\emph{Proceedings of the IEEE}, 63(9), pp. 1278--1308, 1975.
+\end{thebibliography}
+\endgroup
+\end{document}

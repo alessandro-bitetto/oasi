@@ -1,0 +1,126 @@
+{
+  "version": "draft-01",
+  "kind": "request",
+  "id": "plan-command-redirect",
+  "revision": 1,
+  "service": "urn:example:service",
+  "subject": "urn:example:island:1",
+  "goal": "Read the status of resource r. The provider assigns reads per project, so the right also covers every other resource of project q.",
+  "phase": "use",
+  "integration": {
+    "source": "inferred",
+    "capability": "access",
+    "evidence": [
+      "urn:example:reference"
+    ],
+    "files": [],
+    "method": {
+      "profile": "urn:oasi:provisioning-plan:v1",
+      "authentication": {"method": "http.api_key", "header": "X-API-Key"},
+      "parameters": {
+        "account": "a",
+        "principal": "status-reader",
+        "ttl_seconds": 3600,
+        "plan": {
+          "review": [
+            {
+              "operation": "List principals",
+              "parameters": {
+                "name": "status-reader"
+              },
+              "reference": "urn:example:reference#principal-list",
+              "command": "exctl principal list name=status-reader",
+              "manual": {
+                "where": "A terminal with your administrator session for account a",
+                "instruction": "Run the command. Check that no principal named status-reader exists and that you may create principals and assign StatusRead on project q.",
+                "expected": "An empty list. Stop if the name is taken or you lack either power."
+              }
+            }
+          ],
+          "apply": [
+            {
+              "operation": "Create principal",
+              "parameters": {
+                "name": "status-reader"
+              },
+              "reference": "urn:example:reference#principal-create",
+              "command": "exctl principal create name=status-reader",
+              "manual": {
+                "where": "The same terminal",
+                "instruction": "Run the command. Keep the returned id as <PRINCIPAL_ID> for the following steps.",
+                "expected": "One new principal with no rights. Stop if the returned name differs."
+              }
+            },
+            {
+              "operation": "Assign role with expiry",
+              "parameters": {
+                "principal_id": "id returned by Create principal",
+                "role": "StatusRead",
+                "project": "q",
+                "expires_at": "approved deadline"
+              },
+              "reference": "urn:example:reference#role-assign",
+              "command": "exctl role assign principal-id=<PRINCIPAL_ID> role=StatusRead project=q expires-at=<DEADLINE>",
+              "manual": {
+                "where": "The same terminal",
+                "instruction": "Replace <PRINCIPAL_ID> with the id returned by Create principal and <DEADLINE> with the deadline shown at approval. Run the command and keep the returned id as <ASSIGNMENT_ID>.",
+                "expected": "One assignment of StatusRead on project q that ends at the deadline. Stop if the provider refuses the expiry."
+              }
+            },
+            {
+              "operation": "Create key",
+              "parameters": {
+                "principal_id": "id returned by Create principal",
+                "expires_at": "approved deadline"
+              },
+              "reference": "urn:example:reference#key-create",
+              "command": "exctl key create principal-id=<PRINCIPAL_ID> expires-at=<DEADLINE> > key.txt",
+              "manual": {
+                "where": "The same terminal",
+                "instruction": "Replace <PRINCIPAL_ID> with the id returned by Create principal and <DEADLINE> with the deadline shown at approval. Run the command. Enter the printed secret only in the host's protected field.",
+                "expected": "One key that ends at the deadline. The secret appears once. Keep it out of chat and files."
+              }
+            }
+          ],
+          "verify": [
+            {
+              "operation": "List effective permissions",
+              "parameters": {
+                "principal_id": "id returned by Create principal",
+                "include_inherited": true
+              },
+              "reference": "urn:example:reference#effective-permissions",
+              "command": "exctl role effective principal-id=<PRINCIPAL_ID> include-inherited=true",
+              "manual": {
+                "where": "The same terminal",
+                "instruction": "Replace <PRINCIPAL_ID> with the id returned by Create principal. Run the command and compare every row with the approval.",
+                "expected": "Only StatusRead on project q, ending at the deadline. Stop if a right is missing, broader or lasts longer."
+              }
+            }
+          ],
+          "revoke": [
+            {
+              "operation": "Delete principal",
+              "parameters": {
+                "principal_id": "id returned by Create principal"
+              },
+              "reference": "urn:example:reference#principal-delete",
+              "command": "exctl principal delete id=<PRINCIPAL_ID>",
+              "manual": {
+                "where": "The same terminal",
+                "instruction": "Replace <PRINCIPAL_ID> with the id returned by Create principal. Run the command, then list principals named status-reader again.",
+                "expected": "The principal, its key and its assignment are gone. Report anything that remains."
+              }
+            }
+          ]
+        }
+      },
+      "requires": [
+        {
+          "resource": "urn:example:project:q",
+          "action": "StatusRead"
+        }
+      ]
+    }
+  }
+}

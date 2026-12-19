@@ -1,0 +1,42 @@
+{
+  "version": "draft-01",
+  "kind": "service",
+  "service": "https://calendar.example",
+  "access_endpoint": "https://calendar.example/access",
+  "capabilities": [
+    {
+      "id": "calendar.availability",
+      "description": "Return the availability of the calendar as a boolean.",
+      "methods": [
+        {
+          "profile": "https://example.org/profiles/availability/v1",
+          "authentication": {"method": "http.bearer"},
+          "parameters": {
+            "path": "/availability",
+            "field": "available"
+          },
+          "requires": [
+            {
+              "resource": "https://calendar.example/availability",
+              "action": "read"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "urn:oasi:authorities:v1": [
+      {
+        "kind": "authority",
+        "version": "draft-01",
+        "authority": "https://authority.example",
+        "service": "https://calendar.example",
+        "account": "team",
+        "phase": "use",
+        "approval": "manual",
+        "provisioning": "delegated"
+      }
+    ]
+  }
+}
