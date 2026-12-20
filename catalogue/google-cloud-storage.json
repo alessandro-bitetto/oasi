@@ -1,0 +1,448 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "https://storage.googleapis.com/?grants-in-project={connection.project}",
+  "name": "Google Cloud Storage",
+  "summary": "Objects of Cloud Storage buckets, through a dedicated service account per grant and a conditional IAM binding on each bucket.",
+  "documentation": "https://docs.cloud.google.com/storage/docs/json_api",
+  "permissions": [
+    {
+      "id": "gcs.read",
+      "description": "Read and list the objects of one bucket (role Storage Object Viewer).",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example acme-reports",
+          "pattern": "[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]"
+        }
+      },
+      "native": {
+        "role": "roles/storage.objectViewer",
+        "scope": "read_only"
+      },
+      "entitlements": [
+        "storage.objects.get {bucket}",
+        "storage.objects.list {bucket}",
+        "storage.managedFolders.get {bucket}",
+        "storage.managedFolders.list {bucket}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/storage/v1/b/{bucket}/o",
+          "query": {
+            "maxResults": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "gcs.create",
+      "description": "Add new objects to one bucket (role Storage Object Creator). Does not allow reading, listing, replacing or deleting objects.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example acme-reports",
+          "pattern": "[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]"
+        }
+      },
+      "native": {
+        "role": "roles/storage.objectCreator",
+        "scope": "read_write"
+      },
+      "entitlements": [
+        "storage.objects.create {bucket}",
+        "storage.multipartUploads.create {bucket}",
+        "storage.multipartUploads.abort {bucket}",
+        "storage.multipartUploads.listParts {bucket}",
+        "storage.managedFolders.create {bucket}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/upload/storage/v1/b/{bucket}/o",
+          "query": {
+            "uploadType": "media",
+            "name": "oasi-probe/never-written",
+            "ifGenerationMatch": "1"
+          },
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "oasi"
+        },
+        "safe": true,
+        "note": "ifGenerationMatch=1 requires an existing object of generation 1, which never exists: Cloud Storage checks the permission, then answers 412 and writes nothing.",
+        "allowed": [
+          412
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "gcs.write",
+      "description": "Read, list, add, replace and delete the objects of one bucket (role Storage Object User). Includes gcs.read and gcs.create. Does not allow changing the bucket or its access.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example acme-reports",
+          "pattern": "[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]"
+        }
+      },
+      "native": {
+        "role": "roles/storage.objectUser",
+        "scope": "read_write"
+      },
+      "entitlements": [
+        "storage.objects.get {bucket}",
+        "storage.objects.list {bucket}",
+        "storage.objects.create {bucket}",
+        "storage.objects.update {bucket}",
+        "storage.objects.delete {bucket}",
+        "storage.objects.move {bucket}",
+        "storage.objects.restore {bucket}",
+        "storage.multipartUploads.create {bucket}",
+        "storage.multipartUploads.abort {bucket}",
+        "storage.multipartUploads.list {bucket}",
+        "storage.multipartUploads.listParts {bucket}",
+        "storage.managedFolders.create {bucket}",
+        "storage.managedFolders.delete {bucket}",
+        "storage.managedFolders.get {bucket}",
+        "storage.managedFolders.list {bucket}",
+        "storage.managedFolders.update {bucket}"
+      ],
+      "probe": {
+        "http": {
+          "method": "DELETE",
+          "path": "/storage/v1/b/{bucket}/o/oasi-probe-never-written"
+        },
+        "safe": true,
+        "note": "The object does not exist: with the permission the answer is 404 and nothing is deleted or soft deleted.",
+        "allowed": [
+          404
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    }
+  ],
+  "limits": {
+    "max_ttl": 2592000
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "Every bucket must have uniform bucket-level access: IAM conditions, which end the access by themselves, need it, and without it object ACLs could give access that observation does not see.",
+    "Policy changes take about a minute, sometimes longer, to apply and to be removed.",
+    "Observation reads the effective permissions on the named buckets only. A role given to the grant's service account elsewhere (another bucket, the project) is not seen; a new service account has none unless someone gives it.",
+    "Adding and removing the binding rewrites the bucket's whole IAM policy with its etag. A concurrent change makes the step fail instead of overwriting it; a binding left by a failed removal names a deleted account and is purged by Google within 60 days.",
+    "A resumable upload started before the end can be finished with its session URI, which needs no token.",
+    "The connecting service account can mint tokens for every service account of its project: keep that project for grant accounts only.",
+    "The connecting service account key is a long lived secret. Google recommends avoiding keys; the format has no other way to sign in this Authority."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "https://storage.googleapis.com"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.access_token}"
+    },
+    "expires": "=state.token_expires",
+    "summary": "An OAuth 2.0 access token of a service account, for the Cloud Storage JSON and XML APIs at https://storage.googleapis.com. It lasts at most an hour and is renewed until the grant ends."
+  },
+  "connection": {
+    "inputs": {
+      "key_json": {
+        "description": "The JSON key file of the service account oasi-authority, pasted whole",
+        "secret": true
+      },
+      "project": {
+        "description": "Id of the project that holds the grant service accounts, for example acme-oasi-grants"
+      }
+    },
+    "origins": [
+      "https://storage.googleapis.com",
+      "https://iam.googleapis.com",
+      "https://iamcredentials.googleapis.com",
+      "https://oauth2.googleapis.com"
+    ],
+    "session": [
+      {
+        "id": "sign_in",
+        "http": {
+          "method": "POST",
+          "origin": "https://oauth2.googleapis.com",
+          "path": "/token",
+          "form": {
+            "grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer",
+            "assertion": {
+              "=": [
+                "($key := $parseJson(connection.key_json);",
+                " $jwt({ 'iss': $key.client_email,",
+                "        'scope': 'https://www.googleapis.com/auth/cloud-platform',",
+                "        'aud': 'https://oauth2.googleapis.com/token',",
+                "        'iat': $unix(), 'exp': $unix() + 3600 },",
+                "      $key.private_key, { 'kid': $key.private_key_id }))"
+              ]
+            }
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "Google did not accept the service account key.",
+        "save": {
+          "client_email": "=$parseJson(connection.key_json).client_email"
+        },
+        "secret": {
+          "access_token": "=response.body.access_token"
+        }
+      }
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {session.access_token}"
+      }
+    },
+    "requires": "A project used only for grant service accounts, and in it a service account oasi-authority with a JSON key. Give it, on that project only, a custom role with iam.serviceAccounts.create, iam.serviceAccounts.delete, iam.serviceAccounts.get and iam.serviceAccounts.getAccessToken. Give it, on each bucket that may be granted and nowhere else, a custom role with storage.buckets.getIamPolicy and storage.buckets.setIamPolicy. Turn on uniform bucket-level access on those buckets. Nothing else is called.",
+    "check": [
+      {
+        "id": "read_self",
+        "http": {
+          "origin": "https://iam.googleapis.com",
+          "path": "/v1/projects/{connection.project}/serviceAccounts/{session.client_email}"
+        },
+        "expect": [
+          200
+        ],
+        "message": "The key signs in, but its account cannot read service accounts of the project {connection.project}: is it in that project, with iam.serviceAccounts.get?"
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_account",
+        "http": {
+          "method": "POST",
+          "origin": "https://iam.googleapis.com",
+          "path": "/v1/projects/{connection.project}/serviceAccounts",
+          "json": {
+            "accountId": "{grant.name}",
+            "serviceAccount": {
+              "displayName": "{grant.name}",
+              "description": "=$substring('OASI grant ' & grant.id & ': ' & request.purpose, 0, 256)"
+            }
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "Google did not create the service account {grant.name}.",
+        "save": {
+          "email": "=response.body.email",
+          "unique_id": "=response.body.uniqueId"
+        }
+      },
+      {
+        "id": "read_policy",
+        "each": "=$distinct(permissions.parameters.bucket)",
+        "http": {
+          "path": "/storage/v1/b/{item}/iam",
+          "query": {
+            "optionsRequestedPolicyVersion": "3"
+          }
+        },
+        "expect": [
+          200
+        ]
+      },
+      {
+        "id": "bind",
+        "each": "=$distinct(permissions.parameters.bucket)",
+        "http": {
+          "method": "PUT",
+          "path": "/storage/v1/b/{item}/iam",
+          "json": {
+            "=": [
+              "($bucket := item; $i := index; $policy := steps.read_policy[$i].body;",
+              " { 'version': 3, 'etag': $policy.etag,",
+              "   'bindings': $append($policy.bindings ? $policy.bindings : [],",
+              "     [$distinct(permissions[parameters.bucket = $bucket].native.role).{",
+              "       'role': $,",
+              "       'members': ['serviceAccount:' & $$.state.email],",
+              "       'condition': { 'title': 'oasi ' & $$.grant.name,",
+              "                      'description': 'Ends at ' & $$.grant.expires_iso,",
+              "                      'expression': 'request.time < timestamp(\"' & $$.grant.expires_iso & '\")' } }]) })"
+            ]
+          }
+        },
+        "expect": [
+          200
+        ],
+        "retry": {
+          "attempts": 10,
+          "seconds": 3
+        },
+        "note": "A new service account can be unknown to IAM for some seconds; the PUT is retried with the same etag."
+      },
+      {
+        "id": "mint",
+        "http": {
+          "method": "POST",
+          "origin": "https://iamcredentials.googleapis.com",
+          "path": "/v1/projects/-/serviceAccounts/{state.unique_id}:generateAccessToken",
+          "json": {
+            "scope": "=['https://www.googleapis.com/auth/devstorage.' & ('read_write' in permissions.native.scope ? 'read_write' : 'read_only')]",
+            "lifetime": "=$string($min([3600, grant.ttl])) & 's'"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "retry": {
+          "attempts": 10,
+          "seconds": 3
+        },
+        "save": {
+          "token_expires": "=$floor($toMillis(response.body.expireTime) / 1000)"
+        },
+        "secret": {
+          "access_token": "=response.body.accessToken"
+        }
+      },
+      {
+        "id": "propagate",
+        "wait": {
+          "seconds": 60
+        },
+        "note": "Bucket IAM changes take about a minute; the probes that follow have no retry."
+      }
+    ],
+    "renew": [
+      {
+        "id": "mint_again",
+        "http": {
+          "method": "POST",
+          "origin": "https://iamcredentials.googleapis.com",
+          "path": "/v1/projects/-/serviceAccounts/{state.unique_id}:generateAccessToken",
+          "json": {
+            "scope": "=['https://www.googleapis.com/auth/devstorage.' & ('read_write' in permissions.native.scope ? 'read_write' : 'read_only')]",
+            "lifetime": "=$string($max([60, $min([3600, grant.expires - $unix()])])) & 's'"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "token_expires": "=$floor($toMillis(response.body.expireTime) / 1000)"
+        },
+        "secret": {
+          "access_token": "=response.body.accessToken"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "effective",
+        "each": "=$distinct(permissions.parameters.bucket)",
+        "http": {
+          "path": "/storage/v1/b/{item}/iam/testPermissions",
+          "query": {
+            "permissions": "=$tested"
+          },
+          "auth": "credential"
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=($bucket := item; [response.body.permissions.($ & ' ' & $bucket)])",
+        "note": "Each answer lists which of the tested permissions the credential's identity holds on that bucket, whatever role or level gave them."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_account",
+        "if": "=$exists(state.unique_id)",
+        "http": {
+          "method": "DELETE",
+          "origin": "https://iam.googleapis.com",
+          "path": "/v1/projects/{connection.project}/serviceAccounts/{state.unique_id}"
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "message": "Google did not delete the service account {grant.name}."
+      },
+      {
+        "id": "read_policy",
+        "if": "=$exists(state.email)",
+        "each": "=$distinct(permissions.parameters.bucket)",
+        "http": {
+          "path": "/storage/v1/b/{item}/iam",
+          "query": {
+            "optionsRequestedPolicyVersion": "3"
+          }
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "unbind",
+        "if": "=$exists(state.email)",
+        "each": "=$distinct(permissions.parameters.bucket)",
+        "http": {
+          "method": "PUT",
+          "path": "/storage/v1/b/{item}/iam",
+          "json": {
+            "=": [
+              "($i := index; $policy := steps.read_policy[$i].body; $email := state.email;",
+              " { 'version': 3, 'etag': $policy.etag,",
+              "   'bindings': [$policy.bindings.$merge([$, { 'members': [members[$not($contains($, $email))]] }])[$count(members) > 0]] })"
+            ]
+          }
+        },
+        "expect": [
+          200,
+          404,
+          412
+        ],
+        "note": "412 means someone changed the policy meanwhile: the binding then names a deleted account, which no longer gives access, and Google purges it."
+      }
+    ]
+  },
+  "expressions": {
+    "tested": "=['storage.objects.get', 'storage.objects.list', 'storage.objects.create', 'storage.objects.update', 'storage.objects.delete', 'storage.objects.move', 'storage.objects.restore', 'storage.objects.getIamPolicy', 'storage.objects.setIamPolicy', 'storage.multipartUploads.create', 'storage.multipartUploads.abort', 'storage.multipartUploads.list', 'storage.multipartUploads.listParts', 'storage.managedFolders.create', 'storage.managedFolders.delete', 'storage.managedFolders.get', 'storage.managedFolders.list', 'storage.managedFolders.update', 'storage.managedFolders.getIamPolicy', 'storage.managedFolders.setIamPolicy', 'storage.buckets.get', 'storage.buckets.update', 'storage.buckets.delete', 'storage.buckets.getIamPolicy', 'storage.buckets.setIamPolicy']"
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://developers.google.com/identity/protocols/oauth2/service-account",
+      "https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken",
+      "https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/testIamPermissions",
+      "https://docs.cloud.google.com/storage/docs/access-control/using-iam-permissions",
+      "https://docs.cloud.google.com/storage/docs/access-control/iam-roles",
+      "https://docs.cloud.google.com/iam/docs/service-accounts-delete-undelete"
+    ],
+    "edits_after_delivery": [
+      "$eval replaced by $parseJson."
+    ]
+  }
+}

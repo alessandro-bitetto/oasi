@@ -1,0 +1,233 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Consul",
+  "summary": "Service discovery and key/value store; access to the key/value store through ACL tokens.",
+  "documentation": "https://developer.hashicorp.com/consul/api-docs/acl/tokens",
+  "permissions": [
+    {
+      "id": "kv.read",
+      "description": "Read the keys of the key/value store whose name starts with one key or prefix, and list them. Does not allow writing or deleting.",
+      "parameters": {
+        "prefix": {
+          "description": "Key or key prefix in the key/value store, for example reports/q4. Matches this key and every key whose name starts with it.",
+          "pattern": "[A-Za-z0-9._/-]{1,200}",
+          "example": "reports/q4"
+        }
+      },
+      "native": {
+        "level": "read"
+      },
+      "entitlements": [
+        "kv:read:{prefix}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/v1/kv/{prefix|path}"
+        },
+        "allowed": [
+          200,
+          404
+        ],
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "kv.write",
+      "description": "Write and delete the keys whose name starts with one key or prefix. Includes reading them.",
+      "parameters": {
+        "prefix": {
+          "description": "Key or key prefix in the key/value store, for example reports/q4. Matches this key and every key whose name starts with it.",
+          "pattern": "[A-Za-z0-9._/-]{1,200}",
+          "example": "reports/q4"
+        }
+      },
+      "native": {
+        "level": "write"
+      },
+      "entitlements": [
+        "kv:write:{prefix}",
+        "kv:read:{prefix}"
+      ],
+      "probe": {
+        "http": {
+          "method": "PUT",
+          "path": "/v1/kv/{prefix|path}",
+          "query": {
+            "cas": "4294967295999"
+          }
+        },
+        "safe": true,
+        "note": "A check-and-set with an index that cannot match stores nothing: the service answers false after it checked the write right.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          403
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.prefix)) = $count(permissions)",
+      "message": "Ask for one permission for each key or prefix: kv.write already includes reading."
+    }
+  ],
+  "limits": {
+    "min_ttl": 120,
+    "max_ttl": 86400
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service"
+  },
+  "caveats": [
+    "The access is a prefix: a grant on reports/q4 also covers reports/q4-draft and anything below reports/q4/. End a prefix with a slash to mean only the keys below it.",
+    "Consul does not return the expiry of a token it issued in the answer to the grant, and removes expired tokens and the policy of the grant only when revoke runs; the token stops working at its end date, the policy of the grant stays until revoke.",
+    "Observation reads the token with the rules of its policies as Consul stores them, not an evaluation by the server of each key. It assumes the agent's default policy is deny: with default allow the token can do everything, and that is not visible in the token.",
+    "Consul can keep an ACL decision in its caches for a short time on agents other than the one asked.",
+    "The token secret appears in the credential header X-Consul-Token; anyone who holds it has the access until the end date."
+  ],
+  "credential": {
+    "type": "http",
+    "summary": "Send the header X-Consul-Token with every request to the Consul HTTP API.",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "x-consul-token": "{secret.token}"
+    }
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the Consul HTTP API",
+        "example": "http://127.0.0.1:8500"
+      },
+      "admin_token": {
+        "description": "A Consul ACL token that can read and write ACL policies and tokens",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "x-consul-token": "{connection.admin_token}"
+      }
+    },
+    "requires": "An ACL token whose policy gives acl = \"write\". Only /v1/acl/policy, /v1/acl/token and their lists are called.",
+    "check": [
+      {
+        "id": "list_policies",
+        "http": {
+          "path": "/v1/acl/policies"
+        }
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_policy",
+        "http": {
+          "method": "PUT",
+          "path": "/v1/acl/policy",
+          "json": {
+            "Name": "{grant.name}",
+            "Description": "Created by OASI for {request.subject}",
+            "Rules": "=$string({\"key_prefix\": permissions{ parameters.prefix: { \"policy\": native.level } }})"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "policy_id": "=response.body.ID"
+        }
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "PUT",
+          "path": "/v1/acl/token",
+          "json": {
+            "Description": "OASI {grant.name}",
+            "Policies": [
+              {
+                "ID": "{state.policy_id}"
+              }
+            ],
+            "ExpirationTime": "{grant.expires_iso}"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "accessor": "=response.body.AccessorID"
+        },
+        "secret": {
+          "token": "=response.body.SecretID"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_token",
+        "http": {
+          "path": "/v1/acl/token/{state.accessor}",
+          "query": {
+            "expanded": "true"
+          }
+        },
+        "entitlements": "=[$flatten([response.body.ExpandedPolicies.($r := $parseJson(Rules); [$each($r.key_prefix, function($v, $k) { $v.policy = 'write' ? ['kv:write:' & $k, 'kv:read:' & $k] : 'kv:' & $v.policy & ':' & $k }), $keys($r)[$ != 'key_prefix'].('rule:' & $)]), response.body.Roles.('role:' & Name), response.body.ServiceIdentities.('service-identity:' & ServiceName), response.body.NodeIdentities.('node-identity:' & NodeName), response.body.TemplatedPolicies.('templated-policy:' & TemplateName)])]"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_token",
+        "if": "=$exists(state.accessor)",
+        "http": {
+          "method": "DELETE",
+          "path": "/v1/acl/token/{state.accessor}"
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "delete_policy",
+        "if": "=$exists(state.policy_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/v1/acl/policy/{state.policy_id}"
+        },
+        "expect": [
+          200,
+          404
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Sonnet",
+    "documents": [
+      "https://developer.hashicorp.com/consul/api-docs/acl/tokens"
+    ],
+    "tried": {
+      "against": "Consul 1.22.7",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    }
+  }
+}

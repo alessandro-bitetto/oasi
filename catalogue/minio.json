@@ -1,0 +1,415 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "MinIO",
+  "summary": "S3 compatible object storage. A grant is a temporary key limited to one bucket, issued by MinIO's AssumeRole with a session policy. The key expires by itself and can be cancelled at once.",
+  "documentation": "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/docs/sts/assume-role.md",
+  "permissions": [
+    {
+      "id": "objects.list",
+      "description": "List the objects of one bucket: their names, sizes and dates, and the earlier versions of each when the bucket keeps versions. Does not allow reading their content.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example reports",
+          "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+          "example": "reports"
+        }
+      },
+      "native": {
+        "action": "s3:ListBucket",
+        "resource_suffix": ""
+      },
+      "entitlements": [
+        "policy:s3:ListBucket:{bucket}",
+        "effective:list:{bucket}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/{bucket}",
+          "query": {
+            "list-type": "2",
+            "max-keys": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "objects.read",
+      "description": "Read the content and metadata of any object of one bucket whose name is known, and of an earlier version whose id is known when the bucket keeps versions. Does not allow listing the bucket.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example reports",
+          "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+          "example": "reports"
+        }
+      },
+      "native": {
+        "action": "s3:GetObject",
+        "resource_suffix": "/*"
+      },
+      "entitlements": [
+        "policy:s3:GetObject:{bucket}/*"
+      ],
+      "probe": {
+        "http": {
+          "method": "HEAD",
+          "path": "/{bucket}/oasi-probe-no-such-object"
+        },
+        "note": "Asks for an object that does not exist. MinIO checks s3:GetObject before it says that the object is missing: 404 with the right (200 if someone created an object of that name), 403 without it. A HEAD answer has no body, so the reason is read from the x-minio-error-code header: a bucket that does not exist also answers 404 and is not counted as allowed. Amazon S3 itself answers 403 here to a key that cannot list the bucket, so this probe is for MinIO only.",
+        "allowed": "=response.status = 200 or (response.status = 404 and response.headers.`x-minio-error-code` = 'NoSuchKey')",
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "objects.write",
+      "description": "Create objects in one bucket and replace existing ones: the earlier content is lost unless the bucket keeps versions. Does not allow reading, listing or deleting.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example reports",
+          "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
+          "example": "reports"
+        }
+      },
+      "native": {
+        "action": "s3:PutObject",
+        "resource_suffix": "/*"
+      },
+      "entitlements": [
+        "policy:s3:PutObject:{bucket}/*",
+        "effective:write:{bucket}"
+      ],
+      "probe": {
+        "http": {
+          "method": "PUT",
+          "path": "/{bucket}/oasi-probe-never-stored",
+          "headers": {
+            "content-md5": "1B2M2Y8AsgTpgAmY7PhCfg=="
+          },
+          "body": "oasi"
+        },
+        "safe": true,
+        "note": "The Content-MD5 sent is the digest of an empty body, so it never matches the four bytes sent. MinIO checks s3:PutObject first (403 without it), then rejects the upload with 400 BadDigest and stores nothing.",
+        "allowed": "=response.status = 400 and response.body.Error.Code = 'BadDigest'",
+        "refused": [
+          403
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$length($policy(permissions)) <= 2048",
+      "message": "MinIO accepts a key policy of at most 2048 characters, about fourteen permissions: ask for fewer buckets in one request."
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "self:account-info",
+      "description": "Every key can read MinIO's summary of its own account: the name and the policy text of the account that issued it, the storage layout of the server and, for each bucket it may list or write, its size and number of objects."
+    },
+    {
+      "entitlement": "self:access-keys",
+      "description": "Every key can list the permanent access keys (service accounts) of the account that issued it, and can delete them. MinIO treats this as self service and a policy cannot forbid it. Connect with an account that owns no access keys."
+    },
+    {
+      "entitlement": "self:revoke-temporary-keys",
+      "description": "Every key can cancel the temporary keys issued by the same account: its own and those given to other clients. MinIO treats this as self service and a policy cannot forbid it. It gives no access to data. This one is not observed: it is known from MinIO's source."
+    }
+  ],
+  "limits": {
+    "min_ttl": 900,
+    "max_ttl": 31536000
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "A key can do what its own policy allows and the connecting account can do, whichever is less, and MinIO decides this at every request. If you narrow the connecting account later, the keys already given lose that access without notice. If you connect the root account, nothing stands behind the key's policy.",
+    "MinIO has no call that shows whether a key may read the content of objects. That right is read from the policy MinIO wrote into the key's own session token and is confirmed by a trial call. Listing and writing are read from MinIO's own report.",
+    "Every key can cancel the other temporary keys of the connecting account and can list and delete its permanent access keys. Connect an account made only for this, so that the most a client can do is end the access of other clients.",
+    "MinIO releases before RELEASE.2025-10-15T17-29-55Z let a restricted key create an unrestricted access key for the account that issued it (CVE-2025-62506). Every key given here is denied all admin actions and each grant checks that MinIO enforces the denial. The attack itself was not tried. Update MinIO.",
+    "The shortest life MinIO gives a key is 15 minutes. A download or upload that began before the end of a key is not interrupted. The session token is readable by its holder: it shows the name of the connecting account and the key's policy.",
+    "The calls used to read a key's access and to cancel it (accountinfo, user-info, list-service-accounts, revoke-tokens) and the TokenRevokeType label are not in MinIO's published API reference. They were taken from the server's source at the release named in provenance, and another release may differ: the connection check and every grant fail when one of them is missing.",
+    "A key that reached its end is refused, but MinIO keeps its expired record, the key id and nothing usable, in its list of temporary keys: the cancelling call skips keys that have already expired, and in the release tried nothing clears them on a schedule. A key cancelled before its end is deleted.",
+    "MinIO has nowhere to record the purpose or the holder of a key. Its audit log shows the temporary key and the connecting account."
+  ],
+  "credential": {
+    "type": "sigv4",
+    "summary": "A temporary S3 key: access key, secret key and session token, for any S3 client set to path style addresses.",
+    "access_key_id": "{state.access_key_id}",
+    "secret_access_key": "{secret.secret_access_key}",
+    "session_token": "{secret.session_token}",
+    "region": "{connection.region}",
+    "service": "s3",
+    "origins": [
+      "{connection.origin}"
+    ]
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the MinIO S3 API",
+        "example": "https://minio.example:9000"
+      },
+      "region": {
+        "description": "Region name the server signs for",
+        "default": "us-east-1"
+      },
+      "access_key_id": {
+        "description": "Access key of the MinIO user that issues the temporary keys",
+        "example": "oasi-issuer"
+      },
+      "secret_access_key": {
+        "description": "Secret key of that user",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "sigv4",
+      "access_key_id": "{connection.access_key_id}",
+      "secret_access_key": "{connection.secret_access_key}",
+      "region": "{connection.region}",
+      "service": "s3"
+    },
+    "requires": "A MinIO user made for this purpose: not a service account, with no access keys of its own, and with a policy that allows s3:ListBucket, s3:GetObject and s3:PutObject on the buckets that may be shared and nothing else. A key given out can never do more than this user can. No admin right is needed. With this account the description makes two calls: AssumeRole, to issue a key, and revoke-tokens without a user name, to cancel the keys this same account issued. MinIO allows both to every user for itself. The root account works too, but then nothing stands behind a key's policy.",
+    "check": [
+      {
+        "id": "sts_reachable",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "form": {
+            "Action": "AssumeRole",
+            "Version": "2011-06-15",
+            "DurationSeconds": "1"
+          },
+          "auth": {
+            "type": "sigv4",
+            "access_key_id": "{connection.access_key_id}",
+            "secret_access_key": "{connection.secret_access_key}",
+            "region": "{connection.region}",
+            "service": "sts"
+          }
+        },
+        "expect": "=response.status = 400 and response.body.ErrorResponse.Error.Code = 'InvalidParameterValue'",
+        "message": "MinIO did not accept the account for AssumeRole. A wrong key, a wrong region, a service account or a temporary key is refused with 403.",
+        "note": "A duration of one second is below MinIO's minimum of 900, so nothing is issued. MinIO verifies the signature and the kind of account before the duration. MinIO wants this call signed for the service name sts and every other call for s3."
+      },
+      {
+        "id": "revoke_reachable",
+        "http": {
+          "method": "POST",
+          "path": "/minio/admin/v3/revoke-tokens/builtin",
+          "query": {
+            "tokenRevokeType": "oasi-connection-check"
+          }
+        },
+        "expect": [
+          204
+        ],
+        "message": "This MinIO server does not offer the call that cancels temporary keys by their label, so a key could not be removed before it expires.",
+        "note": "Cancels the temporary keys of the connecting account that carry the label oasi-connection-check. No key carries it: the labels of grants are oasi- and twelve hexadecimal digits. MinIO answers 204 when it found nothing to cancel, so nothing changes. A server too old to know the call fails here, when the owner connects, and not at the first removal."
+      }
+    ]
+  },
+  "expressions": {
+    "policy": {
+      "=": [
+        "function($permissions) {",
+        "  $string({",
+        "    'Version': '2012-10-17',",
+        "    'Statement': $append(",
+        "      [{ 'Effect': 'Deny', 'Action': ['admin:*'] }],",
+        "      $permissions.{ 'Effect': 'Allow', 'Action': [native.action], 'Resource': ['arn:aws:s3:::' & parameters.bucket & native.resource_suffix] }",
+        "    )",
+        "  })",
+        "}"
+      ]
+    }
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "assume_role",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "form": {
+            "Action": "AssumeRole",
+            "Version": "2011-06-15",
+            "DurationSeconds": "=$string($max([grant.ttl, 900]))",
+            "TokenRevokeType": "{grant.name}",
+            "Policy": "=$policy(permissions)"
+          },
+          "auth": {
+            "type": "sigv4",
+            "access_key_id": "{connection.access_key_id}",
+            "secret_access_key": "{connection.secret_access_key}",
+            "region": "{connection.region}",
+            "service": "sts"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "MinIO did not issue the key.",
+        "save": {
+          "access_key_id": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.AccessKeyId",
+          "expiration": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.Expiration"
+        },
+        "secret": {
+          "secret_access_key": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.SecretAccessKey",
+          "session_token": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.SessionToken"
+        },
+        "note": "The key's policy has one statement per granted permission, on the granted bucket only, and denies every admin action. TokenRevokeType labels the key with the name of the grant, so that this key alone can be cancelled. MinIO refuses a duration below 900 seconds, and a grant of exactly 900 seconds can arrive here as 899 once the time already spent is taken off: the duration asked is then 900, and the key ends within a second of the grant."
+      },
+      {
+        "id": "labelled",
+        "expect": "=$jwtClaims(secret.session_token).tokenRevokeType = grant.name",
+        "message": "MinIO issued a key without the label that lets it be cancelled alone. This server ignores TokenRevokeType: its keys could only be left to expire.",
+        "note": "Calls nothing. Read from the session token MinIO issued, which is a JWT. Removal finds the key by this label, so a key without it is refused here and is left to expire: removal cannot find it. A server that passed the connection check knows the label, because the cancelling call and the label came with the same release."
+      },
+      {
+        "id": "ends_on_time",
+        "expect": "=$abs($toMillis(state.expiration) / 1000 - grant.expires) <= 60",
+        "message": "MinIO set another end than the one asked: the key would end at {state.expiration}. A server started with MINIO_STS_DURATION ignores the duration asked.",
+        "note": "The end MinIO chose must be within a minute of the end of the grant, because the description promises that the key stops by itself at that time."
+      }
+    ],
+    "observe": [
+      {
+        "id": "effective_access",
+        "http": {
+          "path": "/minio/admin/v3/accountinfo",
+          "auth": "credential"
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=$append(['self:account-info'], $append(response.body.Buckets[access.read].('effective:list:' & name), response.body.Buckets[access.write].('effective:write:' & name)))",
+        "note": "Asked with the new key. MinIO evaluates the key against every bucket of the server and reports two flags for each: read, which is true when the key has s3:ListBucket or s3:GetBucketLocation there, and write, which is true when it has s3:PutObject. MinIO does not report the right to read content: that one is seen in the next step and by the probe."
+      },
+      {
+        "id": "session_policy",
+        "entitlements": {
+          "=": [
+            "(",
+            "  $policy := $parseJson($base64decode($jwtClaims(secret.session_token).sessionPolicy));",
+            "  [$policy.Statement[Effect = 'Allow'].(",
+            "    $s := $;",
+            "    ($exists($s.NotAction) or $exists($s.NotResource) or $exists($s.Condition))",
+            "      ? 'policy:not-understood'",
+            "      : $s.Action.(",
+            "          $a := $;",
+            "          $exists($s.Resource) ? $s.Resource.('policy:' & $a & ':' & $substringAfter($, 'arn:aws:s3:::')) : 'policy:' & $a",
+            "        )",
+            "  )]",
+            ")"
+          ]
+        },
+        "note": "Calls nothing. The text of the key's policy as MinIO wrote it into the session token (the sessionPolicy claim): every allowed action and resource is reported, so anything beyond the granted permissions is seen. This comes from the answer of AssumeRole and not from a second call: MinIO has a call for it (temporary-account-info) but encrypts its answer with the caller's secret key."
+      },
+      {
+        "id": "admin_denied",
+        "http": {
+          "path": "/minio/admin/v3/user-info",
+          "query": {
+            "accessKey": "{state.access_key_id}"
+          },
+          "auth": "credential"
+        },
+        "expect": "=response.status < 500",
+        "entitlements": "=response.status = 403 and response.body.Code = 'AccessDenied' ? [] : ['admin:self-service']",
+        "note": "A harmless admin call on the key itself, which MinIO allows to every key unless its policy denies admin actions. 403 AccessDenied shows that the denial is in force. Any other answer is reported as admin:self-service, which no permission expects, so the grant is refused. Without that denial a key could make itself an unrestricted access key of the account that issued it on servers older than RELEASE.2025-10-15 (CVE-2025-62506)."
+      },
+      {
+        "id": "own_access_keys",
+        "http": {
+          "path": "/minio/admin/v3/list-service-accounts",
+          "auth": "credential"
+        },
+        "expect": [
+          200,
+          403
+        ],
+        "entitlements": "=response.status = 200 ? ['self:access-keys'] : []",
+        "note": "Shows the self service access named in the baseline. The answer is encrypted and is not read."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "revoke_tokens",
+        "http": {
+          "method": "POST",
+          "path": "/minio/admin/v3/revoke-tokens/builtin",
+          "query": {
+            "tokenRevokeType": "{grant.name}"
+          }
+        },
+        "expect": [
+          204
+        ],
+        "message": "MinIO did not cancel the key labelled {grant.name}.",
+        "note": "Sent by the connecting account, with no user name: MinIO then cancels, among the temporary keys this account issued, those that carry the label of this grant, and deletes them from its store. It needs nothing that grant saved, so it also removes a key whose answer was lost. MinIO answers 204 when the key is already gone or was never made."
+      },
+      {
+        "id": "key_is_gone",
+        "if": "=$exists(state.access_key_id)",
+        "http": {
+          "path": "/minio/admin/v3/accountinfo",
+          "auth": "credential"
+        },
+        "expect": "=response.status = 403 and response.body.Code = 'InvalidAccessKeyId'",
+        "retry": {
+          "attempts": 5,
+          "seconds": 2
+        },
+        "message": "MinIO still accepts the key {state.access_key_id} of grant {grant.name} after it was cancelled.",
+        "note": "Tries the key that was given. MinIO must no longer know it. The retries are for servers of several nodes, where the other nodes are told a moment later."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Fable",
+    "documents": [
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/docs/sts/assume-role.md",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/sts-handlers.go",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/admin-router.go",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/admin-handlers-users.go",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/iam-store.go",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/auth-handler.go",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/signature-v4-utils.go",
+      "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/cmd/object-handlers.go",
+      "https://docs.min.io/aistor/reference/cli/admin/mc-admin-accesskey/mc-admin-accesskey-sts-revoke/",
+      "https://docs.aws.amazon.com/AmazonS3/latest/API/API_HeadObject.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObject.html",
+      "https://github.com/golang/vulndb/blob/master/data/reports/GO-2025-4034.yaml"
+    ],
+    "tried": {
+      "against": "MinIO RELEASE.2025-04-08T15-41-24Z",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "The claims of the session token are read with $jwtClaims and $parseJson, which replaced $eval when running text from a service was removed from the format."
+    ],
+    "not_tried": "A connecting account that is not root. Servers of several nodes. Buckets with versioning or object locking. A ttl above 900 seconds.",
+    "limits_come_from": "MinIO's documented range for DurationSeconds: 900 seconds to 365 days."
+  }
+}

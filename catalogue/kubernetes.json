@@ -1,0 +1,666 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Kubernetes",
+  "summary": "Config maps and secrets of the namespaces of a Kubernetes cluster, through a service account that exists only for the grant.",
+  "documentation": "https://kubernetes.io/docs/reference/access-authn-authz/",
+  "permissions": [
+    {
+      "id": "configmaps.read",
+      "description": "Read every config map of one namespace: list them and read each one. Whoever has this needs no configmap.read in the same namespace. Does not allow watching them for changes, nor changing them.",
+      "parameters": {
+        "namespace": {
+          "description": "Name of the namespace, for example shop",
+          "pattern": "[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?",
+          "example": "shop"
+        }
+      },
+      "native": {
+        "resource": "configmaps",
+        "verbs": [
+          "get",
+          "list"
+        ]
+      },
+      "entitlements": [
+        "namespace/{namespace}: get configmaps",
+        "namespace/{namespace}: list configmaps"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/v1/namespaces/{namespace}/configmaps",
+          "query": {
+            "limit": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "configmap.read",
+      "description": "Read one config map of one namespace, by its name. Does not allow listing or reading the others.",
+      "parameters": {
+        "namespace": {
+          "description": "Name of the namespace, for example shop",
+          "pattern": "[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?",
+          "example": "shop"
+        },
+        "configmap_name": {
+          "description": "Name of the config map, for example settings",
+          "pattern": "[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?",
+          "max_length": 253,
+          "example": "settings"
+        }
+      },
+      "native": {
+        "resource": "configmaps",
+        "verbs": [
+          "get"
+        ],
+        "name": "configmap_name"
+      },
+      "entitlements": [
+        "namespace/{namespace}: get configmaps[{configmap_name}]"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/v1/namespaces/{namespace}/configmaps/{configmap_name}"
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "configmap.write",
+      "description": "Read and change one existing config map of one namespace, by its name. Kubernetes answers every change with the whole config map, so this includes configmap.read. Does not allow creating or deleting it, nor touching the others.",
+      "parameters": {
+        "namespace": {
+          "description": "Name of the namespace, for example shop",
+          "pattern": "[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?",
+          "example": "shop"
+        },
+        "configmap_name": {
+          "description": "Name of the config map, for example settings",
+          "pattern": "[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?",
+          "max_length": 253,
+          "example": "settings"
+        }
+      },
+      "native": {
+        "resource": "configmaps",
+        "verbs": [
+          "get",
+          "update",
+          "patch"
+        ],
+        "name": "configmap_name"
+      },
+      "entitlements": [
+        "namespace/{namespace}: get configmaps[{configmap_name}]",
+        "namespace/{namespace}: update configmaps[{configmap_name}]",
+        "namespace/{namespace}: patch configmaps[{configmap_name}]"
+      ],
+      "probe": {
+        "http": {
+          "method": "PATCH",
+          "path": "/api/v1/namespaces/{namespace}/configmaps/{configmap_name}",
+          "query": {
+            "dryRun": "All"
+          },
+          "headers": {
+            "content-type": "application/merge-patch+json"
+          },
+          "body": "{{}}"
+        },
+        "safe": true,
+        "note": "dryRun=All: the API server authorizes the request like a real one and stores nothing. The patch is empty as well.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "secrets.read",
+      "description": "Read every secret of one namespace, values included: list them and read each one. Whoever has this needs no secret.read in the same namespace. A secret can hold the key or token of another account, and then gives what that account can do. Does not allow watching them for changes, nor changing them.",
+      "parameters": {
+        "namespace": {
+          "description": "Name of the namespace, for example shop",
+          "pattern": "[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?",
+          "example": "shop"
+        }
+      },
+      "native": {
+        "resource": "secrets",
+        "verbs": [
+          "get",
+          "list"
+        ]
+      },
+      "entitlements": [
+        "namespace/{namespace}: get secrets",
+        "namespace/{namespace}: list secrets"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/v1/namespaces/{namespace}/secrets",
+          "query": {
+            "limit": "1",
+            "includeObject": "None"
+          },
+          "headers": {
+            "accept": "application/json;as=Table;g=meta.k8s.io;v=v1"
+          }
+        },
+        "note": "Asked as a table without the objects: the answer has a name, a type and a count, and no value of any secret.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "secret.read",
+      "description": "Read one secret of one namespace, by its name, value included. Does not allow listing or reading the others.",
+      "parameters": {
+        "namespace": {
+          "description": "Name of the namespace, for example shop",
+          "pattern": "[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?",
+          "example": "shop"
+        },
+        "secret_name": {
+          "description": "Name of the secret, for example api",
+          "pattern": "[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?",
+          "max_length": 253,
+          "example": "api"
+        }
+      },
+      "native": {
+        "resource": "secrets",
+        "verbs": [
+          "get"
+        ],
+        "name": "secret_name"
+      },
+      "entitlements": [
+        "namespace/{namespace}: get secrets[{secret_name}]"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/v1/namespaces/{namespace}/secrets/{secret_name}",
+          "query": {
+            "includeObject": "None"
+          },
+          "headers": {
+            "accept": "application/json;as=Table;g=meta.k8s.io;v=v1"
+          }
+        },
+        "note": "Asked as a table without the object: the answer has the name, the type and a count, and not the value.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "cluster: create selfsubjectaccessreviews.authorization.k8s.io",
+      "description": "Every account can ask whether it may do one given thing. Nothing is stored."
+    },
+    {
+      "entitlement": "cluster: create selfsubjectrulesreviews.authorization.k8s.io",
+      "description": "Every account can list its own rights in a namespace. Nothing is stored."
+    },
+    {
+      "entitlement": "cluster: create selfsubjectreviews.authentication.k8s.io",
+      "description": "Every account can read its own name and groups. Nothing is stored."
+    },
+    {
+      "entitlement": "cluster: get clustertrustbundles.certificates.k8s.io",
+      "description": "Every service account can read the certificate bundles the cluster publishes."
+    },
+    {
+      "entitlement": "cluster: list clustertrustbundles.certificates.k8s.io",
+      "description": "Every service account can list the certificate bundles the cluster publishes."
+    },
+    {
+      "entitlement": "cluster: watch clustertrustbundles.certificates.k8s.io",
+      "description": "Every service account can follow changes of the certificate bundles the cluster publishes."
+    },
+    {
+      "entitlement": "url: get /api",
+      "description": "Every account can read which API versions the cluster serves."
+    },
+    {
+      "entitlement": "url: get /api/*",
+      "description": "Every account can read which kinds of object the cluster serves. Not the objects."
+    },
+    {
+      "entitlement": "url: get /apis",
+      "description": "Every account can read which API groups the cluster serves."
+    },
+    {
+      "entitlement": "url: get /apis/*",
+      "description": "Every account can read which kinds of object each API group serves. Not the objects."
+    },
+    {
+      "entitlement": "url: get /openapi",
+      "description": "Every account can read the schema of the API."
+    },
+    {
+      "entitlement": "url: get /openapi/*",
+      "description": "Every account can read the schema of the API."
+    },
+    {
+      "entitlement": "url: get /healthz",
+      "description": "Everybody can read whether the API server is healthy."
+    },
+    {
+      "entitlement": "url: get /livez",
+      "description": "Everybody can read whether the API server is alive."
+    },
+    {
+      "entitlement": "url: get /readyz",
+      "description": "Everybody can read whether the API server is ready."
+    },
+    {
+      "entitlement": "url: get /version",
+      "description": "Everybody can read the version of Kubernetes."
+    },
+    {
+      "entitlement": "url: get /version/",
+      "description": "Everybody can read the version of Kubernetes."
+    },
+    {
+      "entitlement": "url: get /.well-known/openid-configuration",
+      "description": "Every service account can read where the cluster publishes the keys that sign its tokens."
+    },
+    {
+      "entitlement": "url: get /.well-known/openid-configuration/",
+      "description": "Every service account can read where the cluster publishes the keys that sign its tokens."
+    },
+    {
+      "entitlement": "url: get /openid/v1/jwks",
+      "description": "Every service account can read the public keys that sign the cluster's tokens."
+    },
+    {
+      "entitlement": "url: get /openid/v1/jwks/",
+      "description": "Every service account can read the public keys that sign the cluster's tokens."
+    }
+  ],
+  "limits": {
+    "min_ttl": 720,
+    "max_ttl": 86400,
+    "settle": 10
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "Whoever can create pods, or tokens of service accounts, in the accounts namespace can act as any service account in it, and so use every grant while it lasts. Keep that namespace for this purpose and let nobody else work in it.",
+    "What is read back is the list of rights the cluster itself gives for the token, in every namespace. Rights that the cluster gives to all service accounts or to all signed-in accounts, beyond the baseline listed here, show as too much access and stop every grant until you add them to the baseline of your installation.",
+    "A cluster with an authorizer that cannot list its rules, as webhook authorizers of managed clusters are, says so, and that is reported as the entitlement 'unlisted: an authorizer of this cluster cannot list what it allows'. Grants then fail until you add that line to the baseline of your installation, which means accepting that rights given by that authorizer are not seen.",
+    "Kubernetes accepts a token for one more minute after the end written in it, and remembers a token it has checked for about ten seconds. The token is therefore issued to end 75 seconds before the deadline: it can stop working up to 15 seconds early, and never works after the deadline.",
+    "When a grant is removed, what it opened is closed at once. For about ten seconds the cluster can still recognize the token as a signed-in account, with the baseline and nothing else: the removal waits until the cluster refuses the token. A cluster with several API servers can take those ten seconds on each of them.",
+    "A cluster that is set to shorten the life of tokens (--service-account-max-token-expiration) below the time asked gives no grant: ask for a shorter time.",
+    "Every service account can watch the certificate bundles the cluster publishes (baseline). A watch opened before the deadline stays open until the API server closes it. Nothing that is granted here can be watched.",
+    "The calls made with the credential are recorded by the cluster's audit log, where it is on, under the name system:serviceaccount:<accounts namespace>:<name of the grant>."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.token}"
+    },
+    "ca": "=connection.ca",
+    "summary": "A bearer token of a Kubernetes service account, for the API server at {connection.origin}. Send it as the Authorization header, with kubectl --token or with any client of the Kubernetes API."
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Address of the Kubernetes API server",
+        "example": "https://203.0.113.10:6443"
+      },
+      "token": {
+        "description": "Bearer token of the account the Authority works with",
+        "secret": true
+      },
+      "accounts_namespace": {
+        "description": "An existing namespace kept for the service accounts of the grants, where nobody else can create pods or tokens",
+        "example": "oasi-access"
+      },
+      "ca": {
+        "description": "The certificate authority of the cluster as PEM text, when its certificate is not signed by a public one",
+        "optional": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "ca": "=connection.ca",
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {connection.token}"
+      }
+    },
+    "requires": "An account that can list namespaces; create and delete service accounts and create their tokens in the accounts namespace; and create and delete roles and role bindings in each namespace that is to be shared. Kubernetes lets an account hand out only rights it holds, so in those namespaces it also needs either the rights of the permissions themselves (get, list, update, patch on config maps; get, list on secrets) or the verbs escalate and bind on roles. It needs nothing on nodes, workloads or cluster roles, and nothing in kube-system.",
+    "check": [
+      {
+        "id": "accounts_namespace",
+        "http": {
+          "path": "/api/v1/namespaces"
+        },
+        "expect": "=response.status = 200 and connection.accounts_namespace in response.body.items.metadata.name",
+        "message": "The account cannot list namespaces, or the accounts namespace {connection.accounts_namespace} does not exist."
+      },
+      {
+        "id": "rights",
+        "each": "=[{ 'verb': 'create', 'resource': 'serviceaccounts' }, { 'verb': 'delete', 'resource': 'serviceaccounts' }, { 'verb': 'create', 'resource': 'serviceaccounts', 'subresource': 'token' }]",
+        "http": {
+          "method": "POST",
+          "path": "/apis/authorization.k8s.io/v1/selfsubjectaccessreviews",
+          "json": {
+            "apiVersion": "authorization.k8s.io/v1",
+            "kind": "SelfSubjectAccessReview",
+            "spec": {
+              "resourceAttributes": "=$merge([item, { 'namespace': connection.accounts_namespace }])"
+            }
+          }
+        },
+        "expect": "=response.status = 201 and response.body.status.allowed = true",
+        "message": "The account may not {item.verb} service accounts or their tokens in the namespace {connection.accounts_namespace}.",
+        "note": "An access review is answered and not stored: it changes nothing."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_account",
+        "http": {
+          "method": "POST",
+          "path": "/api/v1/namespaces/{connection.accounts_namespace}/serviceaccounts",
+          "json": {
+            "apiVersion": "v1",
+            "kind": "ServiceAccount",
+            "metadata": {
+              "name": "{grant.name}",
+              "labels": {
+                "app.kubernetes.io/managed-by": "oasi"
+              },
+              "annotations": {
+                "oasi/purpose": "{request.purpose}",
+                "oasi/until": "{grant.expires_iso}"
+              }
+            },
+            "automountServiceAccountToken": false
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "Kubernetes did not create the service account."
+      },
+      {
+        "id": "create_roles",
+        "each": "=[$distinct(permissions.parameters.namespace)]",
+        "http": {
+          "method": "POST",
+          "path": "/apis/rbac.authorization.k8s.io/v1/namespaces/{item}/roles",
+          "json": {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "Role",
+            "metadata": {
+              "name": "{grant.name}",
+              "labels": {
+                "app.kubernetes.io/managed-by": "oasi"
+              },
+              "annotations": {
+                "oasi/purpose": "{request.purpose}",
+                "oasi/until": "{grant.expires_iso}"
+              }
+            },
+            "rules": "=[$permissions[parameters.namespace = $item].$rule($)]"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "Kubernetes did not create the role in the namespace {item}."
+      },
+      {
+        "id": "create_bindings",
+        "each": "=[$distinct(permissions.parameters.namespace)]",
+        "http": {
+          "method": "POST",
+          "path": "/apis/rbac.authorization.k8s.io/v1/namespaces/{item}/rolebindings",
+          "json": {
+            "apiVersion": "rbac.authorization.k8s.io/v1",
+            "kind": "RoleBinding",
+            "metadata": {
+              "name": "{grant.name}",
+              "labels": {
+                "app.kubernetes.io/managed-by": "oasi"
+              },
+              "annotations": {
+                "oasi/purpose": "{request.purpose}",
+                "oasi/until": "{grant.expires_iso}"
+              }
+            },
+            "subjects": [
+              {
+                "kind": "ServiceAccount",
+                "name": "{grant.name}",
+                "namespace": "{connection.accounts_namespace}"
+              }
+            ],
+            "roleRef": {
+              "apiGroup": "rbac.authorization.k8s.io",
+              "kind": "Role",
+              "name": "{grant.name}"
+            }
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "Kubernetes did not bind the role in the namespace {item}."
+      },
+      {
+        "id": "create_token",
+        "note": "Last, so that the first use of the token sees the finished access. The token ends $early seconds before the deadline because Kubernetes accepts it for a minute longer.",
+        "http": {
+          "method": "POST",
+          "path": "/api/v1/namespaces/{connection.accounts_namespace}/serviceaccounts/{grant.name}/token",
+          "json": {
+            "apiVersion": "authentication.k8s.io/v1",
+            "kind": "TokenRequest",
+            "spec": {
+              "expirationSeconds": "=grant.expires - $unix() - $early"
+            }
+          }
+        },
+        "expect": "=response.status = 201 and $abs($toMillis(response.body.status.expirationTimestamp) / 1000 - (grant.expires - $early)) <= 30",
+        "message": "Kubernetes gave no token that ends with the grant: the cluster shortens or stretches the life of tokens, or its clock is more than half a minute away.",
+        "secret": {
+          "token": "=response.body.status.token"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "namespaces",
+        "http": {
+          "path": "/api/v1/namespaces"
+        },
+        "expect": "=response.status = 200 and $not($exists(response.body.metadata.continue) and response.body.metadata.continue != '') and $not(grant.name in response.body.items.metadata.name)",
+        "message": "The namespaces of the cluster could not be listed in one answer."
+      },
+      {
+        "id": "everywhere",
+        "note": "The rights of the token itself, asked for a namespace that does not exist: what comes back is what holds in the whole cluster.",
+        "http": {
+          "method": "POST",
+          "path": "/apis/authorization.k8s.io/v1/selfsubjectrulesreviews",
+          "auth": "credential",
+          "json": {
+            "apiVersion": "authorization.k8s.io/v1",
+            "kind": "SelfSubjectRulesReview",
+            "spec": {
+              "namespace": "{grant.name}"
+            }
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "The cluster did not say what the token can do.",
+        "entitlements": "=[$distinct($append($append([$acts(response.body.status).('cluster: ' & $)], $urls(response.body.status)), $unlisted(response.body.status)))]"
+      },
+      {
+        "id": "in_namespace",
+        "note": "The rights of the token in each namespace, less what holds everywhere.",
+        "each": "=[steps.namespaces.body.items.metadata.name]",
+        "http": {
+          "method": "POST",
+          "path": "/apis/authorization.k8s.io/v1/selfsubjectrulesreviews",
+          "auth": "credential",
+          "json": {
+            "apiVersion": "authorization.k8s.io/v1",
+            "kind": "SelfSubjectRulesReview",
+            "spec": {
+              "namespace": "{item}"
+            }
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "The cluster did not say what the token can do in the namespace {item}.",
+        "entitlements": "=($everywhere := $acts(steps.everywhere.body.status); [$distinct($append([$acts(response.body.status)[$not($ in $everywhere)].('namespace/' & $item & ': ' & $)], $unlisted(response.body.status)))])"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_bindings",
+        "note": "First: without the binding the token opens nothing, at once.",
+        "each": "=[$distinct(permissions.parameters.namespace)]",
+        "http": {
+          "method": "DELETE",
+          "path": "/apis/rbac.authorization.k8s.io/v1/namespaces/{item}/rolebindings/{grant.name}"
+        },
+        "expect": [
+          200,
+          202,
+          404
+        ]
+      },
+      {
+        "id": "delete_account",
+        "note": "Without the service account its tokens are no longer accepted.",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/v1/namespaces/{connection.accounts_namespace}/serviceaccounts/{grant.name}"
+        },
+        "expect": [
+          200,
+          202,
+          404
+        ]
+      },
+      {
+        "id": "delete_roles",
+        "each": "=[$distinct(permissions.parameters.namespace)]",
+        "http": {
+          "method": "DELETE",
+          "path": "/apis/rbac.authorization.k8s.io/v1/namespaces/{item}/roles/{grant.name}"
+        },
+        "expect": [
+          200,
+          202,
+          404
+        ]
+      },
+      {
+        "id": "token_refused",
+        "note": "Kubernetes remembers a token it has checked for about ten seconds: the removal is finished when the cluster itself refuses the token.",
+        "if": "=$exists(secret.token)",
+        "http": {
+          "path": "/api",
+          "auth": "credential"
+        },
+        "expect": [
+          401
+        ],
+        "retry": {
+          "attempts": 15,
+          "seconds": 1
+        },
+        "message": "Kubernetes still accepts the token of the deleted service account."
+      }
+    ]
+  },
+  "expressions": {
+    "early": "=75",
+    "rule": "=function($p) { $merge([{ 'apiGroups': [''], 'resources': [$p.native.resource], 'verbs': [$p.native.verbs] }, $exists($p.native.name) ? { 'resourceNames': [$lookup($p.parameters, $p.native.name)] } : {}]) }",
+    "acts": "=function($status) { [$status.resourceRules.($r := $; $n := $count($r.resourceNames) > 0 ? [$r.resourceNames.('[' & $ & ']')] : ['']; $r.verbs.($v := $; $r.apiGroups.($g := $; $r.resources.($s := $; $n.($v & ' ' & $s & ($g = '' ? '' : '.' & $g) & $)))))] }",
+    "urls": "=function($status) { [$status.nonResourceRules.($r := $; $r.verbs.($v := $; $r.nonResourceURLs.('url: ' & $v & ' ' & $)))] }",
+    "unlisted": "=function($status) { $status.incomplete ? ['unlisted: an authorizer of this cluster cannot list what it allows'] : [] }"
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Fable",
+    "documents": [
+      "https://kubernetes.io/docs/reference/access-authn-authz/rbac/",
+      "https://kubernetes.io/docs/reference/access-authn-authz/authorization/",
+      "https://kubernetes.io/docs/reference/access-authn-authz/authentication/",
+      "https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/",
+      "https://kubernetes.io/docs/reference/using-api/api-concepts/",
+      "https://kubernetes.io/docs/concepts/security/rbac-good-practices/",
+      "https://kubernetes.io/docs/reference/kubernetes-api/authorization-resources/self-subject-rules-review-v1/",
+      "https://v1-35.docs.kubernetes.io/docs/reference/kubernetes-api/authentication-resources/token-request-v1/"
+    ],
+    "tried": {
+      "against": "Kubernetes 1.37.4, API server alone",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "measured_there": [
+      "A token was accepted until 61 seconds after its expirationTimestamp.",
+      "After its service account was deleted, a token that had just been used was accepted for 10 more seconds.",
+      "A new role binding was in force at the next call."
+    ],
+    "not_in_the_documentation": [
+      "includeObject=None on a table request, used by the two probes on secrets so that no value of a secret is read.",
+      "The minimum of 600 seconds for a token, which the API server states when asked for less."
+    ]
+  }
+}

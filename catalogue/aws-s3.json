@@ -1,0 +1,582 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "arn:aws:s3:{connection.region}:{connection.account_id}",
+  "name": "Amazon S3 (AWS account)",
+  "summary": "Objects of S3 general purpose buckets in one AWS account and region, through a dedicated IAM role per grant.",
+  "documentation": "https://docs.aws.amazon.com/IAM/latest/APIReference/",
+  "permissions": [
+    {
+      "id": "s3.list",
+      "description": "List the names, sizes and dates of the objects of one bucket. Does not allow reading their content.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example acme-reports",
+          "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
+        }
+      },
+      "native": {
+        "actions": [
+          "s3:ListBucket"
+        ],
+        "objects": false
+      },
+      "entitlements": [
+        "s3:ListBucket {bucket}"
+      ],
+      "probe": {
+        "http": {
+          "origin": "https://s3.{connection.region}.amazonaws.com",
+          "path": "/{bucket}",
+          "query": {
+            "list-type": "2",
+            "max-keys": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "s3.read",
+      "description": "Read the content of every object of one bucket. Does not allow listing them: the names must be known. Objects encrypted with a KMS key also need that key, which is not given.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example acme-reports",
+          "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
+        }
+      },
+      "native": {
+        "actions": [
+          "s3:GetObject"
+        ],
+        "objects": true
+      },
+      "entitlements": [
+        "s3:GetObject {bucket}/*"
+      ]
+    },
+    {
+      "id": "s3.write",
+      "description": "Create objects in one bucket and replace existing ones. Replacing destroys the old content unless the bucket keeps versions. Does not allow reading, listing or deleting.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example acme-reports",
+          "pattern": "[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
+        }
+      },
+      "native": {
+        "actions": [
+          "s3:PutObject"
+        ],
+        "objects": true
+      },
+      "entitlements": [
+        "s3:PutObject {bucket}/*"
+      ],
+      "probe": {
+        "http": {
+          "method": "PUT",
+          "origin": "https://s3.{connection.region}.amazonaws.com",
+          "path": "/{bucket}/oasi-probe/never-written",
+          "headers": {
+            "content-md5": "1B2M2Y8AsgTpgAmY7PhCfg==",
+            "content-type": "text/plain"
+          },
+          "body": "oasi"
+        },
+        "safe": true,
+        "note": "The Content-MD5 header is the digest of an empty body while the body is not empty: S3 checks the permission, then rejects the upload with 400 BadDigest and stores nothing.",
+        "allowed": "=response.status = 400 and response.body.Error.Code = 'BadDigest'",
+        "refused": [
+          403
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.bucket)) = 1",
+      "message": "One request can name one bucket only: ask once for each bucket."
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "sts:GetCallerIdentity",
+      "description": "Every AWS credential can ask which identity it belongs to. No policy can deny it."
+    }
+  ],
+  "limits": {
+    "min_ttl": 900
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "IAM is eventually consistent: a grant and a removal can take some seconds to apply in every region.",
+    "Observation runs the IAM policy simulator on the grant's role. It counts the role's policies, its permissions boundary and the organization's service control policies, and not bucket policies, ACLs, VPC endpoint policies or resource control policies: a bucket policy that gives this role, or everyone, more access is not seen.",
+    "S3 authorizes each request when it starts: a download or upload that began before the deadline or the removal runs to its end.",
+    "The credential is attached only to path-style requests at https://s3.<region>.amazonaws.com. Virtual-hosted URLs (bucket.s3.<region>.amazonaws.com) are another origin and do not receive it.",
+    "s3.read does not include s3:ListBucket, so reading a missing object answers 403, not 404.",
+    "The connecting IAM user can create roles under the path /oasi/ with any policy inside the permissions boundary the owner chose: the boundary is the ceiling of every grant.",
+    "Grants live in one region's S3 endpoint; a bucket in another region answers with a redirect."
+  ],
+  "credential": {
+    "type": "sigv4",
+    "access_key_id": "{state.access_key_id}",
+    "secret_access_key": "{secret.secret_access_key}",
+    "session_token": "{secret.session_token}",
+    "region": "{connection.region}",
+    "service": "s3",
+    "origins": [
+      "https://s3.{connection.region}.amazonaws.com"
+    ],
+    "expires": "=$floor($toMillis(state.session_expires) / 1000)",
+    "summary": "Temporary AWS credentials of an IAM role session. Sign S3 path-style requests (https://s3.<region>.amazonaws.com/<bucket>/<key>) with Signature Version 4 for the service s3. They last at most an hour and are renewed until the grant ends."
+  },
+  "connection": {
+    "inputs": {
+      "account_id": {
+        "description": "The 12 digit AWS account id, for example 123456789012"
+      },
+      "region": {
+        "description": "Region of the buckets, for example eu-west-1"
+      },
+      "access_key_id": {
+        "description": "Access key id of the IAM user oasi-authority, for example AKIAIOSFODNN7EXAMPLE"
+      },
+      "secret_access_key": {
+        "description": "Secret access key of that IAM user",
+        "secret": true
+      },
+      "boundary_policy": {
+        "description": "Name of the customer managed policy used as permissions boundary of every grant role",
+        "default": "oasi-boundary"
+      }
+    },
+    "origins": [
+      "https://iam.amazonaws.com",
+      "https://sts.{connection.region}.amazonaws.com",
+      "https://s3.{connection.region}.amazonaws.com"
+    ],
+    "authentication": {
+      "type": "sigv4",
+      "access_key_id": "{connection.access_key_id}",
+      "secret_access_key": "{connection.secret_access_key}",
+      "region": "us-east-1",
+      "service": "iam"
+    },
+    "requires": "Two things in the AWS account, made once by an administrator. (1) A customer managed policy named oasi-boundary (or the name given) that allows at most s3:ListBucket on arn:aws:s3:::<bucket> and s3:GetObject and s3:PutObject on arn:aws:s3:::<bucket>/* for the buckets that may ever be granted, and nothing else. (2) An IAM user oasi-authority with an access key and one policy that allows: iam:CreateRole and iam:PutRolePolicy on arn:aws:iam::<account>:role/oasi/* only with the condition StringEquals iam:PermissionsBoundary = arn:aws:iam::<account>:policy/oasi-boundary; iam:DeleteRolePolicy, iam:DeleteRole, iam:DetachRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, and iam:SimulatePrincipalPolicy on arn:aws:iam::<account>:role/oasi/*; sts:AssumeRole on arn:aws:iam::<account>:role/oasi/*. It must not be allowed iam:AttachRolePolicy, iam:PutRolePermissionsBoundary, iam:DeleteRolePermissionsBoundary, iam:UpdateAssumeRolePolicy, iam:PassRole or anything on other paths. Use a long term key of this user, not temporary credentials: role chaining would cap sessions at one hour, which is used anyway.",
+    "check": [
+      {
+        "id": "whoami",
+        "http": {
+          "method": "POST",
+          "origin": "https://sts.{connection.region}.amazonaws.com",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "GetCallerIdentity",
+            "Version": "2011-06-15"
+          },
+          "auth": {
+            "type": "sigv4",
+            "access_key_id": "{connection.access_key_id}",
+            "secret_access_key": "{connection.secret_access_key}",
+            "region": "{connection.region}",
+            "service": "sts"
+          }
+        },
+        "expect": "=response.status = 200 and response.body.GetCallerIdentityResponse.GetCallerIdentityResult.Account = connection.account_id and $contains(response.body.GetCallerIdentityResponse.GetCallerIdentityResult.Arn, ':user/')",
+        "message": "The key does not belong to an IAM user of the account {connection.account_id}."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "whoami",
+        "http": {
+          "method": "POST",
+          "origin": "https://sts.{connection.region}.amazonaws.com",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "GetCallerIdentity",
+            "Version": "2011-06-15"
+          },
+          "auth": {
+            "type": "sigv4",
+            "access_key_id": "{connection.access_key_id}",
+            "secret_access_key": "{connection.secret_access_key}",
+            "region": "{connection.region}",
+            "service": "sts"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "authority_arn": "=response.body.GetCallerIdentityResponse.GetCallerIdentityResult.Arn"
+        }
+      },
+      {
+        "id": "create_role",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "CreateRole",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "Path": "/oasi/",
+            "Description": "OASI grant {grant.id}",
+            "MaxSessionDuration": "3600",
+            "PermissionsBoundary": "arn:aws:iam::{connection.account_id}:policy/{connection.boundary_policy}",
+            "AssumeRolePolicyDocument": "=$string({ 'Version': '2012-10-17', 'Statement': [{ 'Effect': 'Allow', 'Principal': { 'AWS': state.authority_arn }, 'Action': 'sts:AssumeRole' }] })"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "AWS did not create the role {grant.name}.",
+        "save": {
+          "role_arn": "=response.body.CreateRoleResponse.CreateRoleResult.Role.Arn"
+        }
+      },
+      {
+        "id": "put_policy",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "PutRolePolicy",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "PolicyName": "oasi",
+            "PolicyDocument": "=$policy(permissions, grant.expires_iso)"
+          }
+        },
+        "expect": [
+          200
+        ]
+      },
+      {
+        "id": "assume",
+        "http": {
+          "method": "POST",
+          "origin": "https://sts.{connection.region}.amazonaws.com",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "AssumeRole",
+            "Version": "2011-06-15",
+            "RoleArn": "{state.role_arn}",
+            "RoleSessionName": "{grant.name}",
+            "DurationSeconds": "=$string($max([900, $min([3600, grant.ttl])]))"
+          },
+          "auth": {
+            "type": "sigv4",
+            "access_key_id": "{connection.access_key_id}",
+            "secret_access_key": "{connection.secret_access_key}",
+            "region": "{connection.region}",
+            "service": "sts"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "retry": {
+          "attempts": 10,
+          "seconds": 3
+        },
+        "note": "A new role can be refused for some seconds until IAM has propagated it.",
+        "save": {
+          "access_key_id": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.AccessKeyId",
+          "session_expires": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.Expiration"
+        },
+        "secret": {
+          "secret_access_key": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.SecretAccessKey",
+          "session_token": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.SessionToken"
+        }
+      },
+      {
+        "id": "propagate",
+        "wait": {
+          "seconds": 15
+        },
+        "note": "The role policy may not be in force everywhere yet; the probes that follow have no retry."
+      }
+    ],
+    "renew": [
+      {
+        "id": "assume_again",
+        "http": {
+          "method": "POST",
+          "origin": "https://sts.{connection.region}.amazonaws.com",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "AssumeRole",
+            "Version": "2011-06-15",
+            "RoleArn": "{state.role_arn}",
+            "RoleSessionName": "{grant.name}",
+            "DurationSeconds": "=$string($max([900, $min([3600, grant.expires - $unix()])]))"
+          },
+          "auth": {
+            "type": "sigv4",
+            "access_key_id": "{connection.access_key_id}",
+            "secret_access_key": "{connection.secret_access_key}",
+            "region": "{connection.region}",
+            "service": "sts"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "access_key_id": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.AccessKeyId",
+          "session_expires": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.Expiration"
+        },
+        "secret": {
+          "secret_access_key": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.SecretAccessKey",
+          "session_token": "=response.body.AssumeRoleResponse.AssumeRoleResult.Credentials.SessionToken"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "simulate",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": "=$simulation(state.role_arn, permissions[0].parameters.bucket)"
+        },
+        "expect": "=response.status = 200 and response.body.SimulatePrincipalPolicyResponse.SimulatePrincipalPolicyResult.IsTruncated = 'false'",
+        "message": "The policy simulator did not answer in one page.",
+        "entitlements": {
+          "=": [
+            "[response.body.SimulatePrincipalPolicyResponse.SimulatePrincipalPolicyResult.EvaluationResults.member",
+            "  [EvalDecision = 'allowed'].(EvalActionName & ' ' & (EvalResourceName = '*' ? '*' : $substringAfter(EvalResourceName, 'arn:aws:s3:::')))]"
+          ]
+        }
+      },
+      {
+        "id": "attached",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "ListAttachedRolePolicies",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "MaxItems": "1000"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=[response.body.ListAttachedRolePoliciesResponse.ListAttachedRolePoliciesResult.AttachedPolicies.member.('attached-policy ' & PolicyArn)]"
+      },
+      {
+        "id": "inline",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "ListRolePolicies",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "MaxItems": "1000"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=[response.body.ListRolePoliciesResponse.ListRolePoliciesResult.PolicyNames.member[$ != 'oasi'].('inline-policy ' & $)]"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "list_inline",
+        "if": "=$exists(state.role_arn)",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "ListRolePolicies",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "MaxItems": "1000"
+          }
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "delete_inline",
+        "if": "=$exists(state.role_arn) and steps.list_inline.status = 200",
+        "each": "=[steps.list_inline.body.ListRolePoliciesResponse.ListRolePoliciesResult.PolicyNames.member]",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "DeleteRolePolicy",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "PolicyName": "{item}"
+          }
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "list_attached",
+        "if": "=$exists(state.role_arn)",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "ListAttachedRolePolicies",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "MaxItems": "1000"
+          }
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "detach",
+        "if": "=$exists(state.role_arn) and steps.list_attached.status = 200",
+        "each": "=[steps.list_attached.body.ListAttachedRolePoliciesResponse.ListAttachedRolePoliciesResult.AttachedPolicies.member.PolicyArn]",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "DetachRolePolicy",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}",
+            "PolicyArn": "{item}"
+          }
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "delete_role",
+        "if": "=$exists(state.role_arn)",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "headers": {
+            "accept": "text/xml"
+          },
+          "form": {
+            "Action": "DeleteRole",
+            "Version": "2010-05-08",
+            "RoleName": "{grant.name}"
+          }
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "message": "AWS did not delete the role {grant.name}."
+      }
+    ]
+  },
+  "expressions": {
+    "policy": {
+      "=": [
+        "function($permissions, $until) {",
+        "  $string({",
+        "    'Version': '2012-10-17',",
+        "    'Statement': [$permissions.{",
+        "      'Effect': 'Allow',",
+        "      'Action': native.actions,",
+        "      'Resource': native.objects ? 'arn:aws:s3:::' & parameters.bucket & '/*' : 'arn:aws:s3:::' & parameters.bucket,",
+        "      'Condition': { 'DateLessThan': { 'aws:CurrentTime': $until } }",
+        "    }]",
+        "  })",
+        "}"
+      ]
+    },
+    "actions": "=['s3:ListBucket', 's3:ListBucketVersions', 's3:ListBucketMultipartUploads', 's3:GetObject', 's3:GetObjectVersion', 's3:GetObjectAcl', 's3:PutObject', 's3:PutObjectAcl', 's3:DeleteObject', 's3:DeleteObjectVersion', 's3:AbortMultipartUpload', 's3:GetBucketPolicy', 's3:PutBucketPolicy', 's3:DeleteBucket', 's3:PutLifecycleConfiguration', 's3:ListAllMyBuckets', 'iam:PassRole', 'sts:AssumeRole']",
+    "simulation": {
+      "=": [
+        "function($role, $bucket) {",
+        "  $merge([",
+        "    { 'Action': 'SimulatePrincipalPolicy', 'Version': '2010-05-08', 'PolicySourceArn': $role, 'MaxItems': '1000',",
+        "      'ContextEntries.member.1.ContextKeyName': 'aws:CurrentTime',",
+        "      'ContextEntries.member.1.ContextKeyType': 'date',",
+        "      'ContextEntries.member.1.ContextKeyValues.member.1': $now() },",
+        "    $map($actions, function($a, $i) { { 'ActionNames.member.' & ($i + 1): $a } }),",
+        "    $map(['arn:aws:s3:::' & $bucket, 'arn:aws:s3:::' & $bucket & '/*', '*'], function($r, $i) { { 'ResourceArns.member.' & ($i + 1): $r } })",
+        "  ])",
+        "}"
+      ]
+    }
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://docs.aws.amazon.com/IAM/latest/APIReference/API_SimulatePrincipalPolicy.html",
+      "https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateRole.html",
+      "https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html",
+      "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_revoke-sessions.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html",
+      "https://docs.aws.amazon.com/AmazonS3/latest/userguide/VirtualHosting.html"
+    ]
+  }
+}

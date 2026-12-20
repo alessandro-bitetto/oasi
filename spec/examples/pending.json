@@ -1,0 +1,15 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "decision",
+  "id": "Qm3xT0b8vJ4nR7yLk2sWeA",
+  "time": 1797768001,
+  "authority": "https://authority.example",
+  "reply_to": "pZ0s1mE8rT7uQx3vB4nKdw",
+  "request": "pZ0s1mE8rT7uQx3vB4nKdw",
+  "request_hash": "tiTtk6fcQXC9Fjl3TTCCUImHe1nLDsvMGTprPDkKplw",
+  "status": "pending",
+  "approval": {
+    "code": "402917",
+    "url": "https://authority.example/owner#pZ0s1mE8rT7uQx3vB4nKdw"
+  }
+}

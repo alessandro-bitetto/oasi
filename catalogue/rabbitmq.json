@@ -1,0 +1,315 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "RabbitMQ",
+  "summary": "Message broker: access to one virtual host and its queues, given as a RabbitMQ user with its own password and permissions.",
+  "documentation": "https://www.rabbitmq.com/docs/http-api-reference",
+  "permissions": [
+    {
+      "id": "vhost.view",
+      "description": "See one virtual host in RabbitMQ's management HTTP API: the names, settings and message counts of its queues, exchanges and bindings, and its statistics, which include the activity of other users in that virtual host. Does not allow reading message contents, publishing, or changing anything.",
+      "parameters": {
+        "vhost": {
+          "description": "Virtual host name, for example orders",
+          "pattern": "/|[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}"
+        }
+      },
+      "entitlements": [
+        "tag:management",
+        "vhost:{vhost}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/queues/{vhost}",
+          "query": {
+            "columns": "name"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          404
+        ]
+      }
+    },
+    {
+      "id": "queue.consume",
+      "description": "Take messages from one queue of one virtual host: get or consume them, then acknowledge or reject them. RabbitMQ ties two more rights to this one and cannot separate them: purging the queue (deleting all its messages at once) and consuming from it exclusively, which keeps other consumers out while connected. Includes vhost.view on the same virtual host. Does not allow publishing, or creating, deleting or binding queues.",
+      "parameters": {
+        "vhost": {
+          "description": "Virtual host name, for example orders",
+          "pattern": "/|[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}"
+        },
+        "queue": {
+          "description": "Queue name, for example incoming",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}"
+        }
+      },
+      "entitlements": "=['tag:management', 'vhost:' & vhost, 'read:' & vhost & ':' & $re(queue)]"
+    },
+    {
+      "id": "vhost.publish",
+      "description": "Publish messages into one virtual host through its default exchange, which delivers each message to the queue named by its routing key. RabbitMQ cannot narrow this to one queue: every queue of the virtual host can be reached by name. Includes vhost.view on the same virtual host. Does not allow publishing to other exchanges, reading messages, or creating anything.",
+      "parameters": {
+        "vhost": {
+          "description": "Virtual host name, for example orders",
+          "pattern": "/|[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}"
+        }
+      },
+      "entitlements": [
+        "tag:management",
+        "vhost:{vhost}",
+        "write:{vhost}:^amq\\.default$"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/api/exchanges/{vhost}/amq.default/publish",
+          "json": {
+            "properties": {},
+            "routing_key": "",
+            "payload": "",
+            "payload_encoding": "string"
+          }
+        },
+        "safe": true,
+        "note": "An empty message with an empty routing key on the default exchange. No queue can have an empty name and the default exchange cannot have an alternate exchange, so the broker checks the write permission and then discards the message: nothing is stored or delivered. Only the publish counters change.",
+        "allowed": "=response.status = 200 and response.body.routed = false",
+        "refused": "=response.status = 401 or response.status = 404 or (response.status = 400 and $contains(response.text, 'ACCESS_REFUSED'))"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct([permissions.parameters.vhost])) = 1",
+      "message": "One request can name one virtual host only: ask once for each virtual host."
+    }
+  ],
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "The connecting account must have the administrator tag: RabbitMQ has no narrower role that can create users and set permissions, and an administrator can do anything on the broker.",
+    "Every permission includes vhost.view: the credential is for the management HTTP API, which refuses users without the management tag. RabbitMQ could give AMQP access without that view, but then nothing in this description could try the credential.",
+    "The same user name and password also work over AMQP 0-9-1, and over any other messaging protocol enabled on the broker (MQTT, STOMP, streams), with the same permissions. The checks are made over HTTP only: nothing here tries the credential over another protocol.",
+    "queue.consume is not tried with the credential: the only HTTP call that checks read access on a queue takes messages out of it. It is checked by reading the user's permissions back from the broker.",
+    "RabbitMQ users and passwords do not expire. The Authority deletes the user at the deadline; if the Authority is not running then, the user keeps working.",
+    "Permission patterns match exchange and queue names alike: read access on queue X is also read access on an exchange named X, if one exists.",
+    "The password is sent to the broker in the call that creates the user. Use https for the management API, and amqps for AMQP, wherever the network is not trusted.",
+    "Observation reads RabbitMQ's internal user database. Access given by other authentication or authorization backends configured on the broker (LDAP, HTTP, OAuth 2) is not seen.",
+    "Messages the holder published or took stay published or taken after the access ends."
+  ],
+  "credential": {
+    "type": "set",
+    "summary": "A RabbitMQ user for one virtual host: the management HTTP API, and the broker itself over AMQP 0-9-1.",
+    "credentials": [
+      {
+        "type": "http",
+        "origins": [
+          "{connection.origin}"
+        ],
+        "headers": {
+          "authorization": "='Basic ' & $base64encode(grant.name & ':' & secret.password)"
+        },
+        "summary": "HTTP Basic authentication for the management HTTP API."
+      },
+      {
+        "type": "url",
+        "url": "=$replace(connection.amqp, '://', '://' & grant.name & ':' & $encodeUrlComponent(secret.password) & '@') & '/' & $encodeUrlComponent(permissions[0].parameters.vhost)",
+        "summary": "The broker, for an AMQP 0-9-1 client."
+      }
+    ]
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the management HTTP API",
+        "example": "https://rabbitmq.example:15671"
+      },
+      "amqp": {
+        "description": "AMQP 0-9-1 address of the broker, without user or virtual host. Only told to the holder, never called.",
+        "example": "amqps://rabbitmq.example:5671"
+      },
+      "username": {
+        "description": "User name of an administrator",
+        "secret": true
+      },
+      "password": {
+        "description": "Password of that administrator",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}",
+      "{connection.amqp}"
+    ],
+    "authentication": {
+      "type": "basic",
+      "username": "{connection.username}",
+      "password": "{connection.password}"
+    },
+    "requires": "A RabbitMQ user with the administrator tag, the only tag that can create and delete users, set and read permissions and close other users' connections. It needs no permission on any virtual host. Only users, permissions and connections of users named oasi-... are touched.",
+    "check": [
+      {
+        "id": "whoami",
+        "http": {
+          "path": "/api/whoami"
+        },
+        "expect": "=response.status = 200 and 'administrator' in response.body.tags",
+        "message": "The connecting user must have the administrator tag."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "password",
+        "generate": {
+          "password": {
+            "bytes": 24
+          }
+        }
+      },
+      {
+        "id": "user",
+        "http": {
+          "method": "PUT",
+          "path": "/api/users/{grant.name}",
+          "json": {
+            "password": "{secret.password}",
+            "tags": [
+              "management"
+            ]
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "The broker did not create the user {grant.name} (201 expected; 204 would mean it already existed).",
+        "save": {
+          "user": "{grant.name}"
+        }
+      },
+      {
+        "id": "permissions",
+        "each": "=$distinct([permissions.parameters.vhost])",
+        "http": {
+          "method": "PUT",
+          "path": "/api/permissions/{item}/{grant.name}",
+          "json": "=$record(permissions, item)"
+        },
+        "expect": [
+          201,
+          204
+        ],
+        "message": "The broker did not set the permissions of {grant.name} on virtual host {item}."
+      }
+    ],
+    "observe": [
+      {
+        "id": "user",
+        "http": {
+          "path": "/api/users/{grant.name}"
+        },
+        "expect": [
+          200
+        ],
+        "message": "The user {grant.name} does not exist at the broker.",
+        "entitlements": "=[($t := response.body.tags; $type($t) = 'string' ? $split($t, ',') : $t)[$ != ''].('tag:' & $)]"
+      },
+      {
+        "id": "permissions",
+        "http": {
+          "path": "/api/users/{grant.name}/permissions"
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=[response.body.$append($append($append(['vhost:' & vhost], $frag('configure', vhost, configure)), $frag('write', vhost, write)), $frag('read', vhost, read))]"
+      },
+      {
+        "id": "topic_permissions",
+        "http": {
+          "path": "/api/users/{grant.name}/topic-permissions"
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=[response.body.('topic:' & vhost & ':' & exchange & ':write=' & write & ':read=' & read)]"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_user",
+        "if": "=$exists(state.user)",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/users/{grant.name}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "note": "Deleting a user also deletes its permissions and topic permissions and closes its connections."
+      },
+      {
+        "id": "close_connections",
+        "if": "=$exists(state.user)",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/connections/username/{grant.name}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "note": "Closes any connection still open, in case closing them on deletion lags behind."
+      },
+      {
+        "id": "confirm_gone",
+        "if": "=$exists(state.user)",
+        "http": {
+          "path": "/api/users/{grant.name}"
+        },
+        "expect": [
+          404
+        ],
+        "retry": {
+          "attempts": 5,
+          "seconds": 1
+        }
+      }
+    ]
+  },
+  "expressions": {
+    "re": "=function($s) { '^' & $replace($s, '.', '\\\\.') & '$' }",
+    "frag": "=function($kind, $v, $r) { ($r = '' or $r = '^$') ? [] : [$map($split($r, '|'), function($x) { $kind & ':' & $v & ':' & $x })] }",
+    "record": "=function($perms, $v) { ( $mine := $filter($perms, function($p) { $p.parameters.vhost = $v }); $reads := $map($filter($mine, function($p) { $p.id = 'queue.consume' }), function($p) { $re($p.parameters.queue) }); { 'configure': '^$', 'write': $count($filter($mine, function($p) { $p.id = 'vhost.publish' })) > 0 ? '^amq\\\\.default$' : '^$', 'read': $count($reads) > 0 ? $join($distinct($reads), '|') : '^$' } ) }"
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://www.rabbitmq.com/docs/access-control",
+      "https://www.rabbitmq.com/docs/management",
+      "https://www.rabbitmq.com/docs/http-api-reference",
+      "https://www.rabbitmq.com/docs/ae"
+    ],
+    "tried": {
+      "against": "RabbitMQ 4.4.2",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "The credential became a set of two, the management API and the broker address, when sets were added to the format. The agent had delivered the HTTP credential alone, with the broker address in its summary.",
+      "The address of the broker is listed in connection.origins, since a credential goes only where the connection goes."
+    ],
+    "checked_by_hand": "On RabbitMQ 4.4.2, outside this format, with a user made as a grant of all three permissions makes it: AMQP login to the granted virtual host works and to another is refused (530); basic.get works on the granted queue and is refused on another (403); publishing works on the default exchange and is refused on amq.direct (403); queue.declare is refused (403); deleting the user closes its open AMQP connection at once (320 CONNECTION_FORCED)."
+  }
+}

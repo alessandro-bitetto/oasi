@@ -1,0 +1,47 @@
+You are one of several agents that integrate, each on its own, a service that an open protocol called OASI was never written for. What is being measured is this: starting from nothing but the public documentation, was it easy to integrate this software? An honest report matters as much as the result.
+
+GOAL
+For <service> (<address>) write two JSON documents and make the second pass against the first:
+1. an OASI "service description": one document, no code. It tells a generic Authority how to give a limited, temporary access to the service through the service's own API, how to read back what was really given, and how to remove it.
+2. its "rehearsal": what the service answers to each call of your description, as its documentation says. The tool runs your description against it from the first call to a second removal.
+Nobody has an account at this service. Nothing is ever sent to it.
+
+MATERIALS
+1. A read-only snapshot of the OASI repository: <tool>
+   - Read spec/descriptions.md WHOLE first: the format, the safety rules, section 10.1 on rehearsals, and section 11, a guide for writing a description for a service you have never seen.
+   - spec/oasi.md section 6 defines the credential types.
+   - examples/notes/notes.json and examples/notes/notes.rehearsal.json are a complete pair.
+   - Do NOT read src/ to learn how to write: the point is whether the specification alone is enough. You may look into src/ only to diagnose what you believe is a bug of the tool, and you must say so in report.json.
+2. The public documentation of the service, on the web. Fetch it even when you believe you know the service: what you remember may be out of date, and the pages you read are your sources. Fetch the pages you rely on, and read what you need and no more: how an administrator creates a separate identity or key with limited rights, how its rights are read back, how it is deleted, and what the answers look like. If the site refuses automated readers, look for the same documentation elsewhere, such as the vendor's public repositories or its API reference in another format.
+
+TOOLS (run them as often as you like)
+  <tool>/oasi description check <folder>/description.json
+  <tool>/oasi description show <folder>/description.json
+  <tool>/oasi description rehearse <folder>/description.json <folder>/rehearsal.json [--verbose]
+
+RULES
+- Work only inside <folder>. Deliver there exactly: description.json, rehearsal.json, report.json. Helper files stay in that folder too. Do not look into any other folder under <runs>: other agents work there on their own, and the experiment needs your work to be independent.
+- Never call the API of the service, never create an account, never use a credential, token or configuration file of this machine, never run a command line tool of the vendor. Documentation only.
+- Choose the permissions as an owner would want to hand them out: few (two to five), small, in the words of someone who uses the service, each narrowed to one resource by parameters where the service can do that.
+- Prefer what the service does through its API with nobody at the keyboard. A step the owner performs by hand is the last resort: use one only where the documentation shows no API for it, and say in report.json what you looked for.
+- Do not weaken a check to make it pass, and do not write a rehearsal that agrees with your description against what the documentation says. Where the documentation does not say what the service answers, write what is most plausible and list it in provenance.unverified.
+- When the service cannot show or enforce something, say so with guarantees, caveats or baseline, as the specification says. Fill provenance: "documents" (the addresses of the pages you really fetched and used: a description that names none is not accepted), "unverified", and that the description was never run.
+- Do not install software, do not leave processes running, do not modify the snapshot.
+- Stop when the rehearsal passes and the description says what you believe is true. If you become convinced that it cannot be done, deliver what you have and say why.
+
+report.json: one JSON object with exactly these members
+{
+  "service": "<service>",
+  "result": "rehearsed" or "not rehearsed",
+  "verdict": "expressible" or "expressible with caveats" or "only with steps by hand" or "not expressible",
+  "mechanism": "one sentence: what is created at the service for a grant",
+  "easy": a whole number from 1 to 5, where 5 means it went straight through and 1 means you barely got there or did not,
+  "hardest": "one sentence: what cost you most",
+  "documentation": "read" or "partly reachable" or "not reachable",
+  "prior_knowledge": "none" or "some" or "much", how much you relied on what you already knew instead of a page,
+  "specification_unclear": ["section number: what was unclear, silent or wrong"],
+  "format_gaps": ["what the format could not express for this service"],
+  "tool_problems": ["a message or behaviour of the tool that did not help"]
+}
+
+FINAL MESSAGE: three lines at most. The last line of your final rehearse run, your verdict, and the one thing that cost you most time.

@@ -1,0 +1,76 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Notes",
+  "summary": "Example service with notebooks, notes and scoped API keys.",
+  "permissions": [
+    {
+      "id": "notes.read",
+      "description": "Read every note of one notebook.",
+      "parameters": { "notebook": { "description": "Notebook id, for example ops", "pattern": "[a-z0-9-]{1,40}" } },
+      "entitlements": ["notes:read:{notebook}"],
+      "probe": { "http": { "path": "/notebooks/{notebook}/notes" }, "allowed": [200], "refused": [403] }
+    },
+    {
+      "id": "notes.write",
+      "description": "Add notes to one notebook. Does not allow reading it.",
+      "parameters": { "notebook": { "description": "Notebook id, for example ops", "pattern": "[a-z0-9-]{1,40}" } },
+      "entitlements": ["notes:write:{notebook}"],
+      "probe": {
+        "http": { "method": "POST", "path": "/notebooks/{notebook}/notes", "query": { "dry_run": "1" } },
+        "safe": true,
+        "note": "dry_run=1 checks the right and stores nothing.",
+        "allowed": [204],
+        "refused": [403]
+      }
+    }
+  ],
+  "limits": { "max_ttl": 86400 },
+  "guarantees": { "expiry": "service", "observation": "service" },
+  "credential": {
+    "type": "http",
+    "origins": ["{connection.origin}"],
+    "headers": { "authorization": "Bearer {secret.key}" }
+  },
+  "connection": {
+    "inputs": {
+      "origin": { "description": "Base URL of the Notes API", "example": "https://notes.example" },
+      "admin_token": { "description": "An admin token of the Notes account", "secret": true }
+    },
+    "origins": ["{connection.origin}"],
+    "authentication": { "type": "http", "headers": { "authorization": "Bearer {connection.admin_token}" } },
+    "requires": "A token that can create, read and delete API keys. Nothing else is called.",
+    "check": [{ "id": "list_keys", "http": { "path": "/admin/keys" } }]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_key",
+        "http": {
+          "method": "POST",
+          "path": "/admin/keys",
+          "json": {
+            "name": "{grant.name}",
+            "scopes": "=[permissions.('notes:' & $substringAfter(id, '.') & ':' & parameters.notebook)]",
+            "expires_at": "{grant.expires_iso}"
+          }
+        },
+        "expect": [201],
+        "save": { "key_id": "=response.body.id" },
+        "secret": { "key": "=response.body.secret" }
+      }
+    ],
+    "observe": [
+      { "id": "read_key", "http": { "path": "/admin/keys/{state.key_id}" }, "entitlements": "=response.body.scopes" }
+    ],
+    "revoke": [
+      {
+        "id": "delete_key",
+        "if": "=$exists(state.key_id)",
+        "http": { "method": "DELETE", "path": "/admin/keys/{state.key_id}" },
+        "expect": [204, 404]
+      }
+    ]
+  }
+}

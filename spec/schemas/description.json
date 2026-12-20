@@ -1,0 +1,1463 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oasi.dev/schemas/0.0.1-draft/description.json",
+  "title": "OASI service description",
+  "description": "Structure of a service description (spec/descriptions.md). The static check of an implementation decides what is valid: it also reads the templates and expressions, which a schema cannot.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "oasi",
+    "type",
+    "service",
+    "permissions"
+  ],
+  "properties": {
+    "oasi": {
+      "const": "0.0.1-draft"
+    },
+    "type": {
+      "const": "service"
+    },
+    "service": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "="
+          ],
+          "properties": {
+            "=": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1
+            }
+          }
+        }
+      ],
+      "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+    },
+    "name": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string"
+    },
+    "documentation": {
+      "type": "string"
+    },
+    "authority": {
+      "type": "string"
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/permission"
+      },
+      "minItems": 1
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rule"
+      }
+    },
+    "baseline": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/baseline"
+      }
+    },
+    "limits": {
+      "$ref": "#/$defs/limits"
+    },
+    "credential": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "http",
+            "sigv4",
+            "url",
+            "values",
+            "set"
+          ]
+        }
+      }
+    },
+    "guarantees": {
+      "$ref": "#/$defs/guarantees"
+    },
+    "caveats": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "connection": {
+      "$ref": "#/$defs/connection"
+    },
+    "procedures": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grant": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "observe": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "revoke": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "renew": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "expressions": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "provenance": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "permission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$"
+        },
+        "description": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/parameter"
+          }
+        },
+        "entitlements": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "="
+                    ],
+                    "properties": {
+                      "=": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    }
+                  }
+                ],
+                "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "probe": {
+          "$ref": "#/$defs/probe"
+        },
+        "native": {}
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description"
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "max_length": {
+          "type": "integer"
+        },
+        "example": {
+          "type": "string"
+        }
+      }
+    },
+    "probe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "http": {
+          "$ref": "#/$defs/http"
+        },
+        "sql": {
+          "$ref": "#/$defs/sql"
+        },
+        "command": {
+          "$ref": "#/$defs/command"
+        },
+        "allowed": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "refused": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "safe": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "require",
+        "message"
+      ],
+      "properties": {
+        "require": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^="
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entitlement"
+      ],
+      "properties": {
+        "entitlement": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min_ttl": {
+          "type": "integer"
+        },
+        "max_ttl": {
+          "type": "integer"
+        },
+        "settle": {
+          "type": "integer"
+        }
+      }
+    },
+    "guarantees": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "expiry": {
+          "enum": [
+            "service",
+            "authority",
+            "owner"
+          ]
+        },
+        "observation": {
+          "enum": [
+            "service",
+            "probes",
+            "none"
+          ]
+        },
+        "removal": {
+          "enum": [
+            "immediate",
+            "expiry",
+            "owner"
+          ]
+        },
+        "backstop": {
+          "type": "integer"
+        }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origins",
+        "requires"
+      ],
+      "properties": {
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/input"
+          }
+        },
+        "origins": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "="
+                ],
+                "properties": {
+                  "=": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "minItems": 1
+                  }
+                }
+              }
+            ],
+            "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+          },
+          "minItems": 1
+        },
+        "ca": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "authentication": {
+          "anyOf": [
+            {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "http",
+                    "basic",
+                    "sigv4",
+                    "url",
+                    "none"
+                  ]
+                }
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "session": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "session_end": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "requires": {
+          "type": "string"
+        },
+        "check": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description"
+      ],
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "boolean"
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "default": {
+          "type": "string"
+        },
+        "example": {
+          "type": "string"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "if": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^="
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+        },
+        "each": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^="
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+        },
+        "pages": {
+          "$ref": "#/$defs/pages"
+        },
+        "http": {
+          "$ref": "#/$defs/http"
+        },
+        "sql": {
+          "$ref": "#/$defs/sql"
+        },
+        "command": {
+          "$ref": "#/$defs/command"
+        },
+        "generate": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "manual": {
+          "$ref": "#/$defs/manual"
+        },
+        "redirect": {
+          "$ref": "#/$defs/redirect"
+        },
+        "wait": {
+          "$ref": "#/$defs/wait"
+        },
+        "expect": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "message": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "retry": {
+          "$ref": "#/$defs/retry"
+        },
+        "save": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "secret": {
+          "type": "object",
+          "additionalProperties": {}
+        },
+        "entitlements": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "="
+                    ],
+                    "properties": {
+                      "=": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "minItems": 1
+                      }
+                    }
+                  }
+                ],
+                "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+              }
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "pages": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "next": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^="
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+        },
+        "address": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^="
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "http": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "enum": [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "HEAD"
+          ]
+        },
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "headers": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "json": {},
+        "form": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "multipart": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^="
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "="
+                  ],
+                  "properties": {
+                    "=": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "minItems": 1
+                    }
+                  }
+                }
+              ],
+              "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+            }
+          ]
+        },
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "enum": [
+                "connection",
+                "credential",
+                "none"
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "http",
+                        "basic",
+                        "sigv4",
+                        "url",
+                        "none"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^="
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "="
+                      ],
+                      "properties": {
+                        "=": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  ],
+                  "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+                }
+              ]
+            }
+          ]
+        },
+        "timeout": {
+          "type": "number"
+        }
+      }
+    },
+    "sql": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "statements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "enum": [
+                "connection",
+                "credential"
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "http",
+                        "basic",
+                        "sigv4",
+                        "url",
+                        "none"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^="
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "="
+                      ],
+                      "properties": {
+                        "=": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  ],
+                  "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+                }
+              ]
+            }
+          ]
+        },
+        "transaction": {
+          "type": "boolean"
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run": {},
+        "target": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "enum": [
+                "connection",
+                "credential"
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "type"
+                  ],
+                  "properties": {
+                    "type": {
+                      "enum": [
+                        "http",
+                        "basic",
+                        "sigv4",
+                        "url",
+                        "none"
+                      ]
+                    }
+                  }
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^="
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "="
+                      ],
+                      "properties": {
+                        "=": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "minItems": 1
+                        }
+                      }
+                    }
+                  ],
+                  "description": "An expression: \"=\" followed by JSONata, or its lines as { \"=\": [...] }."
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "manual": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inputs": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "redirect": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "="
+              ],
+              "properties": {
+                "=": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              }
+            }
+          ],
+          "description": "A template, or an expression: text that starts with \"=\", or its lines as { \"=\": [...] }."
+        },
+        "instructions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seconds"
+      ],
+      "properties": {
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        }
+      }
+    },
+    "retry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "attempts": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "from": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

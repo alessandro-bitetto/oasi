@@ -1,0 +1,63 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "receipt",
+  "id": "Jk8mL2nB5vC1xZ9aS6dFgw",
+  "time": 1797768300,
+  "authority": "https://authority.example",
+  "reply_to": "Wn4rC6tY1uE9oP3sD7fGhQ",
+  "proposal": "Wn4rC6tY1uE9oP3sD7fGhQ",
+  "status": "accepted",
+  "service": "https://notes.example",
+  "observation": "service",
+  "checks": [
+    {
+      "name": "static checks",
+      "ok": true
+    },
+    {
+      "name": "connection",
+      "ok": true
+    },
+    {
+      "name": "grant notes.read",
+      "ok": true,
+      "detail": "observed by service"
+    },
+    {
+      "name": "revoke notes.read",
+      "ok": true
+    },
+    {
+      "name": "grant notes.write",
+      "ok": true,
+      "detail": "observed by service"
+    },
+    {
+      "name": "revoke notes.write",
+      "ok": true
+    },
+    {
+      "name": "scope of notes.read",
+      "ok": true,
+      "detail": "on notebook=finance the credential answered 403"
+    },
+    {
+      "name": "scope of notes.write",
+      "ok": true,
+      "detail": "on notebook=finance the credential answered 403"
+    },
+    {
+      "name": "notices notes.write given on top of notes.read",
+      "ok": true
+    },
+    {
+      "name": "notices notes.read given on top of notes.write",
+      "ok": true
+    },
+    {
+      "name": "grant every permission together",
+      "ok": true
+    }
+  ],
+  "proposal_hash": "KkqkAd8iG1cmhaHwtXl-vaCbYam9x_Ij7Q6XEkoisBM"
+}

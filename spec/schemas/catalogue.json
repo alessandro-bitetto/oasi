@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oasi.dev/schemas/0.0.1-draft/catalogue.json",
+  "title": "OASI catalogue of service descriptions",
+  "type": "object",
+  "required": [
+    "oasi",
+    "type",
+    "descriptions"
+  ],
+  "properties": {
+    "oasi": {
+      "const": "0.0.1-draft"
+    },
+    "type": {
+      "const": "catalogue"
+    },
+    "name": {
+      "type": "string"
+    },
+    "descriptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "url"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "documentation": {
+            "type": "string"
+          },
+          "service": {
+            "type": "string"
+          },
+          "tried": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "against",
+              "on",
+              "result"
+            ],
+            "properties": {
+              "against": {
+                "type": "string"
+              },
+              "on": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string"
+              },
+              "observation": {
+                "enum": [
+                  "service",
+                  "probes",
+                  "none"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

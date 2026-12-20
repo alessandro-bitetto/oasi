@@ -1,0 +1,32 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "decision",
+  "id": "c1kq0V3yW2hT9aLmN8sRfA",
+  "time": 1797768042,
+  "authority": "https://authority.example",
+  "reply_to": "Tn5wK8yB2cF6hJ9mP3qRsA",
+  "request": "pZ0s1mE8rT7uQx3vB4nKdw",
+  "request_hash": "tiTtk6fcQXC9Fjl3TTCCUImHe1nLDsvMGTprPDkKplw",
+  "status": "granted",
+  "grant": {
+    "permissions": [
+      {
+        "id": "notes.read",
+        "parameters": {
+          "notebook": "ops"
+        }
+      }
+    ],
+    "expires": 1797771642,
+    "credential": "eyJhbGciOiJFQ0RILUVTIiwiZW5jIjoiQTI1NkdDTSIsInR5cCI6Im9hc2krandlIiwiZXBrIjp7Imt0eSI6IkVDIiwiY3J2IjoiUC0yNTYiLCJ4IjoiM1ZvbTl5b3ZvR1NyWHlFb1pEUzlrbEJ5NjczbnVuS2NIeE5RUVJ3cG9yVSIsInkiOiJ2dHd3MGI2dTF5WlVlVmFyNk53cjczek5JOW1oU1E4aVpYUDl6TjM3UHMwIn19..DrfH4ru2IrFzH4tA.rNlvwv-duvre48CZRCCMkVSXVjuf7TQspnDofjqmTBrYGPZaS--CR77VIOkISN8sM4bA_NQn7Su1PwWo69yHfrxKaEdWwG8TgTIJmcflZlaWqiZj-l2zE1who9eGGWNLroEAZTC_TEar8Bn4leNXiOIg.LN_S2BiXjCTzCcw0K7gMpg",
+    "evidence": {
+      "observation": "service",
+      "expiry": "service",
+      "entitlements": [
+        "notes:read:ops"
+      ],
+      "probes": 2,
+      "checked": 1797768042
+    }
+  }
+}

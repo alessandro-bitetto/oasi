@@ -1,0 +1,254 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "HashiCorp Vault KV v2",
+  "summary": "Secrets of the key/value version 2 engine mounted at secret/, given through a dedicated ACL policy and a short lived token.",
+  "documentation": "https://developer.hashicorp.com/vault/api-docs/auth/token",
+  "permissions": [
+    {
+      "id": "kv.read",
+      "description": "Read the current value of one secret of the secret/ engine. Does not allow writing, listing, reading old versions' metadata or deleting it.",
+      "parameters": {
+        "secret_path": {
+          "description": "Path of the secret inside the secret/ engine, without wildcards, for example reports/q4",
+          "pattern": "[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*",
+          "example": "reports/q4"
+        }
+      },
+      "native": {
+        "capabilities": [
+          "read"
+        ]
+      },
+      "entitlements": [
+        "read:secret/data/{secret_path}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/v1/secret/data/{secret_path|path}"
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "kv.write",
+      "description": "Create or update one secret of the secret/ engine (a new version). Does not allow reading it back, listing or deleting it.",
+      "parameters": {
+        "secret_path": {
+          "description": "Path of the secret inside the secret/ engine, without wildcards, for example reports/q4",
+          "pattern": "[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*",
+          "example": "reports/q4"
+        }
+      },
+      "native": {
+        "capabilities": [
+          "create",
+          "update"
+        ]
+      },
+      "entitlements": [
+        "create:secret/data/{secret_path}",
+        "update:secret/data/{secret_path}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/v1/secret/data/{secret_path|path}",
+          "json": {}
+        },
+        "safe": true,
+        "note": "Vault checks the ACL before the handler; an empty body is then rejected with 400 (no data provided) and nothing is stored.",
+        "allowed": [
+          400
+        ],
+        "refused": [
+          403
+        ]
+      }
+    }
+  ],
+  "limits": {
+    "min_ttl": 60,
+    "max_ttl": 86400
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "The token gets no default policy: it cannot look itself up, renew itself or use cubbyhole.",
+    "The secret value read through kv.read is held by the agent after the end of the grant; revoking does not unread it.",
+    "Writing creates a new version of the secret; old versions are not deleted by revoking.",
+    "The connecting token must itself hold the capabilities it grants, unless it is root, because Vault only lets a token create child tokens with policies it holds."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "summary": "Send the token in the X-Vault-Token header, for example GET /v1/secret/data/<path>.",
+    "headers": {
+      "x-vault-token": "{secret.token}"
+    }
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of Vault",
+        "example": "http://127.0.0.1:8200"
+      },
+      "admin_token": {
+        "description": "A Vault token able to manage ACL policies and child tokens",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "x-vault-token": "{connection.admin_token}"
+      }
+    },
+    "requires": "A Vault token with: create/update/read/delete on sys/policies/acl/oasi-*, create on auth/token/create, update on auth/token/lookup-accessor and auth/token/revoke-accessor, read on auth/token/lookup-self, and the capabilities it grants on secret/data/*. Nothing else is called.",
+    "check": [
+      {
+        "id": "lookup_self",
+        "http": {
+          "path": "/v1/auth/token/lookup-self"
+        }
+      }
+    ]
+  },
+  "expressions": {
+    "policy_text": "=function($perms) { $string({ 'path': $merge($each($perms{ 'secret/data/' & parameters.secret_path : $distinct(native.capabilities) }, function($v, $k) { { $k: { 'capabilities': $append([], $v) } } })) }) }"
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "put_policy",
+        "http": {
+          "method": "PUT",
+          "path": "/v1/sys/policies/acl/{grant.name}",
+          "json": {
+            "policy": "=$policy_text(permissions)"
+          }
+        },
+        "expect": [
+          204
+        ],
+        "save": {
+          "policy": "=grant.name"
+        },
+        "message": "Vault did not accept the policy."
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/v1/auth/token/create",
+          "json": {
+            "display_name": "{grant.name}",
+            "policies": [
+              "{grant.name}"
+            ],
+            "no_default_policy": true,
+            "no_parent": true,
+            "renewable": false,
+            "ttl": "{grant.ttl}s",
+            "explicit_max_ttl": "{grant.ttl}s",
+            "meta": {
+              "oasi_request": "{grant.name}"
+            }
+          }
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "accessor": "=response.body.auth.accessor"
+        },
+        "secret": {
+          "token": "=response.body.auth.client_token"
+        },
+        "message": "Vault did not create the token."
+      }
+    ],
+    "observe": [
+      {
+        "id": "lookup",
+        "http": {
+          "method": "POST",
+          "path": "/v1/auth/token/lookup-accessor",
+          "json": {
+            "accessor": "{state.accessor}"
+          }
+        }
+      },
+      {
+        "id": "read_policy",
+        "http": {
+          "path": "/v1/sys/policies/acl/{state.policy}"
+        },
+        "entitlements": "=$append($each($parseJson(response.body.data.policy).path, function($v, $k) { $v.capabilities.($ & ':' & $k) }), steps.lookup.body.data.policies[$ != $$.state.policy].('policy:' & $))"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "revoke_token",
+        "if": "=$exists(state.accessor)",
+        "http": {
+          "method": "POST",
+          "path": "/v1/auth/token/revoke-accessor",
+          "json": {
+            "accessor": "{state.accessor}"
+          }
+        },
+        "expect": [
+          200,
+          204,
+          400
+        ]
+      },
+      {
+        "id": "delete_policy",
+        "if": "=$exists(state.policy)",
+        "http": {
+          "method": "DELETE",
+          "path": "/v1/sys/policies/acl/{state.policy}"
+        },
+        "expect": [
+          204,
+          404
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Sonnet",
+    "documents": [
+      "https://developer.hashicorp.com/vault/api-docs/auth/token"
+    ],
+    "note": "The agent wrote from what it already knew of the API more than from the documentation pages.",
+    "tried": {
+      "against": "Vault 1.19.5, development server",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "$eval replaced by $parseJson.",
+      "The revoke step accepts 200 as well: the service answers it, with a warning, for a token that has already ended."
+    ],
+    "vault_version": "1.19 dev server"
+  }
+}

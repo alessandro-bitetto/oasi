@@ -1,0 +1,30 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "request",
+  "id": "pZ0s1mE8rT7uQx3vB4nKdw",
+  "time": 1797768000,
+  "authority": "https://authority.example",
+  "service": "https://notes.example",
+  "subject": {
+    "name": "ops-digest",
+    "key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "MkIjIfEVPoVYs5m9wOk1fBHjg0auvThHSUFbFDz3-RQ",
+      "y": "0yuQlbpH6R-q2s5bBYOrlVwPp_iTHSLF-agBNVaMzC0"
+    }
+  },
+  "permissions": [
+    {
+      "id": "notes.read",
+      "parameters": {
+        "notebook": "ops"
+      }
+    }
+  ],
+  "purpose": "Summarise the open operations notes for the Monday report",
+  "ttl": 3600,
+  "client": {
+    "name": "Example Agent Host"
+  }
+}

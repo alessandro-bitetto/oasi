@@ -1,0 +1,527 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "postgres://{connection.host}:{connection.port}/{connection.database}",
+  "name": "PostgreSQL",
+  "summary": "One login role per grant, with privileges on single tables of one database. For PostgreSQL 17 or later.",
+  "documentation": "https://www.postgresql.org/docs/17/",
+  "permissions": [
+    {
+      "id": "table.select",
+      "description": "Read every row and every column of one table or view (SELECT, COPY TO). Changes nothing. Includes what PostgreSQL needs to reach the table: connecting to the database and USAGE on the table's schema, which opens no other table. A table with row level security is refused: the identity would reach only some rows, the check sees it and the grant is removed.",
+      "parameters": {
+        "schema": {
+          "description": "Schema that holds the table, written as PostgreSQL stores it (case matters), for example public. System schemas (pg_..., information_schema) cannot be asked for. Only letters, digits and underscore.",
+          "pattern": "(?!pg_)(?!information_schema$)[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "public"
+        },
+        "table": {
+          "description": "Name of the table or view, written as PostgreSQL stores it (case matters), for example orders. Only letters, digits and underscore.",
+          "pattern": "[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "orders"
+        }
+      },
+      "native": {
+        "privilege": "SELECT"
+      },
+      "entitlements": [
+        "SELECT table {schema}.{table}",
+        "USAGE schema {schema}",
+        "CONNECT database {connection.database}"
+      ],
+      "probe": {
+        "sql": {
+          "statements": [
+            "SELECT * FROM {schema|ident}.{table|ident} LIMIT 0"
+          ]
+        },
+        "note": "Reads no row (LIMIT 0). PostgreSQL checks SELECT on every column before it returns the empty result.",
+        "allowed": [
+          "ok"
+        ],
+        "refused": [
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "table.insert",
+      "description": "Add rows to one table (INSERT, COPY FROM). Does not allow reading it: INSERT ... RETURNING and ON CONFLICT are refused unless table.select is granted too. A column whose default takes the next value of a sequence (serial) cannot use that default, because no privilege on sequences is included: the client gives the value itself. Includes connecting to the database and USAGE on the table's schema. A table with row level security is refused.",
+      "parameters": {
+        "schema": {
+          "description": "Schema that holds the table, written as PostgreSQL stores it (case matters), for example public. System schemas (pg_..., information_schema) cannot be asked for. Only letters, digits and underscore.",
+          "pattern": "(?!pg_)(?!information_schema$)[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "public"
+        },
+        "table": {
+          "description": "Name of the table, written as PostgreSQL stores it (case matters), for example orders. Only letters, digits and underscore.",
+          "pattern": "[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "orders"
+        }
+      },
+      "native": {
+        "privilege": "INSERT"
+      },
+      "entitlements": [
+        "INSERT table {schema}.{table}",
+        "USAGE schema {schema}",
+        "CONNECT database {connection.database}"
+      ],
+      "probe": {
+        "sql": {
+          "statements": [
+            "EXPLAIN INSERT INTO {schema|ident}.{table|ident} DEFAULT VALUES"
+          ]
+        },
+        "safe": true,
+        "note": "EXPLAIN without ANALYZE plans the statement and does not run it: no row is added, no default is computed, no trigger fires. PostgreSQL checks the INSERT privilege when it prepares the plan. The documentation does not state that check; the acceptance test proves it, because this probe must be refused for every identity without the permission.",
+        "allowed": [
+          "ok"
+        ],
+        "refused": [
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "table.update",
+      "description": "Change values in the rows of one table (UPDATE). PostgreSQL refuses an UPDATE that reads a column of the table unless table.select is granted too, so alone this permission can only set columns to given values in every row at once: ask for table.select as well to choose rows with WHERE. Together with table.select it also allows locking rows (SELECT ... FOR UPDATE). Includes connecting to the database and USAGE on the table's schema. A table with row level security is refused.",
+      "parameters": {
+        "schema": {
+          "description": "Schema that holds the table, written as PostgreSQL stores it (case matters), for example public. System schemas (pg_..., information_schema) cannot be asked for. Only letters, digits and underscore.",
+          "pattern": "(?!pg_)(?!information_schema$)[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "public"
+        },
+        "table": {
+          "description": "Name of the table, written as PostgreSQL stores it (case matters), for example orders. Only letters, digits and underscore.",
+          "pattern": "[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "orders"
+        }
+      },
+      "native": {
+        "privilege": "UPDATE"
+      },
+      "entitlements": [
+        "UPDATE table {schema}.{table}",
+        "USAGE schema {schema}",
+        "CONNECT database {connection.database}"
+      ],
+      "probe": {
+        "sql": {
+          "statements": [
+            "DO $oasi_probe$ DECLARE col name; BEGIN SELECT a.attname INTO STRICT col FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_class c ON c.oid = a.attrelid JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = {schema|literal} AND c.relname = {table|literal} AND a.attnum > 0 AND NOT a.attisdropped ORDER BY a.attnum LIMIT 1; EXECUTE pg_catalog.format('EXPLAIN UPDATE %I.%I SET %I = DEFAULT WHERE false', {schema|literal}, {table|literal}, col); END $oasi_probe$"
+          ]
+        },
+        "safe": true,
+        "note": "An UPDATE must name a column, so the probe looks up the first column of the table in the catalog and asks for the plan of UPDATE ... SET that column = DEFAULT WHERE false. EXPLAIN without ANALYZE does not run the statement (no row changes, no trigger fires) and WHERE false matches no row anyway. PostgreSQL checks the UPDATE privilege when it prepares the plan; the statement reads no column, so SELECT is not needed. The parameter patterns allow no dollar sign, so a value cannot end the quoted block.",
+        "allowed": [
+          "ok"
+        ],
+        "refused": [
+          "error"
+        ]
+      }
+    },
+    {
+      "id": "table.delete",
+      "description": "Delete rows of one table (DELETE). PostgreSQL refuses a DELETE that reads a column of the table unless table.select is granted too, so alone this permission can only delete every row at once: ask for table.select as well to choose rows with WHERE. Does not allow TRUNCATE. Includes connecting to the database and USAGE on the table's schema. A table with row level security is refused.",
+      "parameters": {
+        "schema": {
+          "description": "Schema that holds the table, written as PostgreSQL stores it (case matters), for example public. System schemas (pg_..., information_schema) cannot be asked for. Only letters, digits and underscore.",
+          "pattern": "(?!pg_)(?!information_schema$)[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "public"
+        },
+        "table": {
+          "description": "Name of the table, written as PostgreSQL stores it (case matters), for example orders. Only letters, digits and underscore.",
+          "pattern": "[A-Za-z_][A-Za-z0-9_]{0,62}",
+          "example": "orders"
+        }
+      },
+      "native": {
+        "privilege": "DELETE"
+      },
+      "entitlements": [
+        "DELETE table {schema}.{table}",
+        "USAGE schema {schema}",
+        "CONNECT database {connection.database}"
+      ],
+      "probe": {
+        "sql": {
+          "statements": [
+            "EXPLAIN DELETE FROM {schema|ident}.{table|ident} WHERE false"
+          ]
+        },
+        "safe": true,
+        "note": "EXPLAIN without ANALYZE plans the statement and does not run it: no row is deleted, no trigger fires, and WHERE false matches no row anyway. PostgreSQL checks the DELETE privilege when it prepares the plan.",
+        "allowed": [
+          "ok"
+        ],
+        "refused": [
+          "error"
+        ]
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "CONNECT database {connection.database}",
+      "description": "Unless the owner took CONNECT away from PUBLIC, every role of the server can open a session in this database."
+    },
+    {
+      "entitlement": "TEMPORARY database {connection.database}",
+      "description": "Unless the owner took TEMPORARY away from PUBLIC, every role can create temporary tables while connected. They use disk space and vanish with the session."
+    },
+    {
+      "entitlement": "USAGE schema public",
+      "description": "Unless the owner took it away from PUBLIC, every role can look up objects in schema public. This opens no table: each table still needs its own privilege."
+    },
+    {
+      "entitlement": "USAGE schema pg_catalog",
+      "description": "Every role can read most system catalogs: the names of all databases, roles, schemas, tables and columns, and the source of views and functions, but no password hashes and no table data. Every role can also call the built in functions and operators that PUBLIC may execute."
+    },
+    {
+      "entitlement": "USAGE schema information_schema",
+      "description": "Every role can read the standard information schema views, which show only objects the role has some privilege on."
+    },
+    {
+      "entitlement": "CONNECT other databases",
+      "description": "A PostgreSQL role belongs to the whole server, not to one database. The identity can open a session in every other database where PUBLIC has CONNECT (the default) and use there whatever PUBLIC can use. Observation cannot look inside other databases: it reports privileges given to the identity itself there, not what PUBLIC has. Take CONNECT away from PUBLIC on those databases to close this."
+    }
+  ],
+  "credential": {
+    "type": "url",
+    "url": "postgres://{state.role}:{secret.password}@{connection.host}:{connection.port}/{connection.database|url}"
+  },
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service"
+  },
+  "connection": {
+    "inputs": {
+      "host": {
+        "description": "Host name or address of the PostgreSQL server",
+        "example": "db.example.com"
+      },
+      "port": {
+        "description": "TCP port of the server",
+        "default": "5432"
+      },
+      "database": {
+        "description": "The one database whose tables are offered",
+        "example": "shop"
+      },
+      "user": {
+        "description": "Role the Authority signs in as to manage grants",
+        "example": "oasi_manager"
+      },
+      "password": {
+        "description": "Password of that role",
+        "secret": true
+      }
+    },
+    "origins": [
+      "postgres://{connection.host}:{connection.port}"
+    ],
+    "authentication": {
+      "type": "url",
+      "url": "postgres://{connection.user|url}:{connection.password|url}@{connection.host}:{connection.port}/{connection.database|url}"
+    },
+    "requires": "A role that logs in with a password and has: CREATEROLE; ownership of the offered tables and of their schemas, or SELECT, INSERT, UPDATE, DELETE on the tables and USAGE on the schemas WITH GRANT OPTION; and, only where PUBLIC has lost CONNECT on the database, ownership of the database or CONNECT WITH GRANT OPTION. Nothing else: observation reads catalogs that every role can read. To remove a grant the role makes itself a member of the identity it created: PostgreSQL asks that of a role that is not a superuser before it may end the identity's sessions (documented) and drop what the identity holds (not stated in the documentation of DROP OWNED). These rights are taken from the documentation: the description was tried only with a superuser, which is more than it needs. Server 17 or later, with password logins allowed in pg_hba.conf from the Authority and from the clients.",
+    "check": [
+      {
+        "id": "can_manage_roles",
+        "sql": {
+          "statements": [
+            "SELECT (r.rolsuper OR r.rolcreaterole) AS can_create_roles, pg_catalog.current_setting('server_version_num')::int >= 170000 AS version_ok, pg_catalog.current_database() = {connection.database|literal} AS right_database FROM pg_catalog.pg_roles r WHERE r.rolname = current_user"
+          ]
+        },
+        "expect": "=response.status = 'ok' and response.rows[0].can_create_roles = true and response.rows[0].version_ok = true and response.rows[0].right_database = true",
+        "note": "Reads the connecting role's own attributes and the server version. Changes nothing."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "refuse_system_schemas",
+        "each": "=[$distinct(permissions.parameters.schema)]",
+        "sql": {
+          "statements": [
+            "SELECT ({item|literal}::text ~ '^pg_' OR {item|literal}::text = 'information_schema') AS system_schema"
+          ]
+        },
+        "expect": "=response.status = 'ok' and response.rows[0].system_schema = false",
+        "note": "Second guard behind the schema pattern, before anything is created: a system catalog such as pg_authid (password hashes) is never given, even by an Authority that did not check the pattern."
+      },
+      {
+        "id": "new_password",
+        "generate": {
+          "password": {
+            "bytes": 32
+          }
+        }
+      },
+      {
+        "id": "create_role",
+        "sql": {
+          "statements": [
+            "CREATE ROLE {grant.name|ident} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD {secret.password|literal} VALID UNTIL {grant.expires_iso|literal}"
+          ]
+        },
+        "save": {
+          "role": "{grant.name}"
+        },
+        "note": "One role per grant. It can log in with its own password and has no attribute and no membership. VALID UNTIL makes PostgreSQL refuse new password logins after the deadline; sessions already open go on until revoke ends them, which is why expiry is promised by the Authority and not by the service. The password travels inside this statement: PostgreSQL stores only its SCRAM hash, but a server that logs statements writes it to its log."
+      },
+      {
+        "id": "label_role",
+        "if": "=$exists(request.subject)",
+        "sql": {
+          "statements": [
+            "COMMENT ON ROLE {state.role|ident} IS {request.subject|literal}"
+          ]
+        },
+        "note": "Who holds the credential, visible to administrators next to the role."
+      },
+      {
+        "id": "connect_missing",
+        "sql": {
+          "statements": [
+            "SELECT NOT pg_catalog.has_database_privilege({state.role|literal}::name, pg_catalog.current_database()::text, 'CONNECT') AS missing"
+          ]
+        },
+        "note": "By default every role can connect through PUBLIC. Only where the owner took that away is CONNECT given to the identity itself, so the database's own privilege list is left untouched in the usual case."
+      },
+      {
+        "id": "grant_connect",
+        "if": "=steps.connect_missing.rows[0].missing = true",
+        "sql": {
+          "statements": [
+            "GRANT CONNECT ON DATABASE {connection.database|ident} TO {state.role|ident}"
+          ]
+        },
+        "note": "When the connecting role may not grant CONNECT, PostgreSQL only warns; observe then finds CONNECT missing and the grant is removed."
+      },
+      {
+        "id": "grant_schema_usage",
+        "each": "=[$distinct(permissions.parameters.schema)]",
+        "sql": {
+          "statements": [
+            "GRANT USAGE ON SCHEMA {item|ident} TO {state.role|ident}"
+          ]
+        },
+        "note": "Given to the identity itself even where PUBLIC already has it, so the grant does not depend on PUBLIC. It is revoked with the rest."
+      },
+      {
+        "id": "grant_select",
+        "each": "=[permissions[id = 'table.select']]",
+        "sql": {
+          "statements": [
+            "GRANT SELECT ON TABLE {item.parameters.schema|ident}.{item.parameters.table|ident} TO {state.role|ident}"
+          ]
+        }
+      },
+      {
+        "id": "grant_insert",
+        "each": "=[permissions[id = 'table.insert']]",
+        "sql": {
+          "statements": [
+            "GRANT INSERT ON TABLE {item.parameters.schema|ident}.{item.parameters.table|ident} TO {state.role|ident}"
+          ]
+        }
+      },
+      {
+        "id": "grant_update",
+        "each": "=[permissions[id = 'table.update']]",
+        "sql": {
+          "statements": [
+            "GRANT UPDATE ON TABLE {item.parameters.schema|ident}.{item.parameters.table|ident} TO {state.role|ident}"
+          ]
+        }
+      },
+      {
+        "id": "grant_delete",
+        "each": "=[permissions[id = 'table.delete']]",
+        "sql": {
+          "statements": [
+            "GRANT DELETE ON TABLE {item.parameters.schema|ident}.{item.parameters.table|ident} TO {state.role|ident}"
+          ]
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "role_attributes",
+        "sql": {
+          "statements": [
+            "SELECT 'ATTRIBUTE ' || a.name AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN LATERAL (VALUES ('SUPERUSER', r.rolsuper), ('CREATEDB', r.rolcreatedb), ('CREATEROLE', r.rolcreaterole), ('REPLICATION', r.rolreplication), ('BYPASSRLS', r.rolbypassrls)) AS a(name, held) WHERE r.rolname = {state.role|literal} AND a.held"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Role attributes that give power outside the privilege system. None is expected."
+      },
+      {
+        "id": "memberships",
+        "sql": {
+          "statements": [
+            "SELECT 'MEMBER OF ' || g.rolname AS entitlement FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_auth_members m ON m.member = r.oid JOIN pg_catalog.pg_roles g ON g.oid = m.roleid WHERE r.rolname = {state.role|literal}"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Roles the identity is a member of, predefined roles such as pg_read_all_data included. None is expected."
+      },
+      {
+        "id": "databases",
+        "sql": {
+          "statements": [
+            "SELECT p.priv || ' database ' || d.datname AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_database d CROSS JOIN (VALUES ('CONNECT'), ('CREATE'), ('TEMPORARY')) AS p(priv) WHERE r.rolname = {state.role|literal} AND d.datname = pg_catalog.current_database() AND pg_catalog.has_database_privilege(r.oid, d.oid, p.priv) UNION ALL SELECT 'CREATE database ' || d.datname FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_database d WHERE r.rolname = {state.role|literal} AND d.datname <> pg_catalog.current_database() AND pg_catalog.has_database_privilege(r.oid, d.oid, 'CREATE') UNION ALL SELECT 'CONNECT other databases' WHERE EXISTS (SELECT 1 FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_database d WHERE r.rolname = {state.role|literal} AND d.datname <> pg_catalog.current_database() AND d.datallowconn AND pg_catalog.has_database_privilege(r.oid, d.oid, 'CONNECT'))"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Effective database privileges, those that come from PUBLIC included. Other databases are reported as one entitlement, see baseline."
+      },
+      {
+        "id": "schemas",
+        "sql": {
+          "statements": [
+            "SELECT p.priv || ' schema ' || n.nspname AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_namespace n CROSS JOIN (VALUES ('USAGE'), ('CREATE')) AS p(priv) WHERE r.rolname = {state.role|literal} AND pg_catalog.has_schema_privilege(r.oid, n.oid, p.priv)"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Effective privileges on every schema of the database."
+      },
+      {
+        "id": "tables",
+        "sql": {
+          "statements": [
+            "SELECT p.priv || ' table ' || n.nspname || '.' || c.relname || CASE WHEN c.relrowsecurity AND p.priv IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE') AND NOT r.rolsuper AND NOT r.rolbypassrls AND c.relowner <> r.oid THEN ' (only rows allowed by row security)' ELSE '' END AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER'), ('MAINTAIN')) AS p(priv) WHERE r.rolname = {state.role|literal} AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND pg_catalog.has_table_privilege(r.oid, c.oid, p.priv) AND (n.nspname NOT IN ('pg_catalog', 'information_schema') OR NOT pg_catalog.has_table_privilege('public'::name, c.oid, p.priv))"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Effective privileges on every table, view, materialized view and foreign table of the database, whoever gave them (the identity, a role it is a member of, or PUBLIC). In the system schemas only what goes beyond PUBLIC is reported, the rest is in baseline. A table with row level security is reported with a suffix, so it never equals the expected entitlement."
+      },
+      {
+        "id": "columns",
+        "sql": {
+          "statements": [
+            "SELECT p.priv || ' column ' || n.nspname || '.' || c.relname || '.' || a.attname AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('REFERENCES')) AS p(priv) WHERE r.rolname = {state.role|literal} AND c.relkind IN ('r', 'p', 'v', 'm', 'f') AND NOT pg_catalog.has_table_privilege(r.oid, c.oid, p.priv) AND pg_catalog.has_column_privilege(r.oid, c.oid, a.attnum, p.priv) AND (n.nspname NOT IN ('pg_catalog', 'information_schema') OR NOT pg_catalog.has_column_privilege('public'::name, c.oid, a.attnum, p.priv))"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Privileges on single columns where the whole table is not covered. None is expected."
+      },
+      {
+        "id": "sequences",
+        "sql": {
+          "statements": [
+            "SELECT p.priv || ' sequence ' || n.nspname || '.' || c.relname AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace CROSS JOIN (VALUES ('USAGE'), ('SELECT'), ('UPDATE')) AS p(priv) WHERE r.rolname = {state.role|literal} AND c.relkind = 'S' AND pg_catalog.has_sequence_privilege(r.oid, c.oid, p.priv)"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Effective privileges on every sequence of the database. None is expected."
+      },
+      {
+        "id": "definer_functions",
+        "sql": {
+          "statements": [
+            "SELECT 'EXECUTE security definer function ' || n.nspname || '.' || f.proname || '(' || pg_catalog.pg_get_function_identity_arguments(f.oid) || ')' AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_proc f JOIN pg_catalog.pg_namespace n ON n.oid = f.pronamespace WHERE r.rolname = {state.role|literal} AND f.prosecdef AND pg_catalog.has_function_privilege(r.oid, f.oid, 'EXECUTE') AND pg_catalog.has_schema_privilege(r.oid, n.oid, 'USAGE')"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Functions and procedures that run with their owner's rights and that the identity may call, by default every one in a schema it can use. Ordinary functions run with the caller's rights and add no access, so they are not listed."
+      },
+      {
+        "id": "servers_tablespaces_parameters",
+        "sql": {
+          "statements": [
+            "SELECT 'USAGE foreign server ' || s.srvname AS entitlement FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_foreign_server s WHERE r.rolname = {state.role|literal} AND pg_catalog.has_server_privilege(r.oid, s.oid, 'USAGE') UNION ALL SELECT 'USAGE foreign-data wrapper ' || w.fdwname FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_foreign_data_wrapper w WHERE r.rolname = {state.role|literal} AND pg_catalog.has_foreign_data_wrapper_privilege(r.oid, w.oid, 'USAGE') UNION ALL SELECT 'CREATE tablespace ' || t.spcname FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_tablespace t WHERE r.rolname = {state.role|literal} AND pg_catalog.has_tablespace_privilege(r.oid, t.oid, 'CREATE') UNION ALL SELECT p.priv || ' parameter ' || a.parname FROM pg_catalog.pg_roles r CROSS JOIN pg_catalog.pg_parameter_acl a CROSS JOIN (VALUES ('SET'), ('ALTER SYSTEM')) AS p(priv) WHERE r.rolname = {state.role|literal} AND pg_catalog.has_parameter_privilege(r.oid, a.parname, p.priv)"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "Effective privileges on foreign servers, foreign-data wrappers, tablespaces and configuration parameters. None is expected."
+      },
+      {
+        "id": "everything_else",
+        "sql": {
+          "statements": [
+            "SELECT CASE s.deptype WHEN 'o' THEN 'OWNER OF ' WHEN 'a' THEN 'PRIVILEGE ON ' WHEN 'r' THEN 'NAMED IN ' WHEN 'i' THEN 'INITIAL PRIVILEGE ON ' ELSE 'REFERENCED BY ' END || CASE WHEN s.dbid = 0 OR s.dbid = cur.oid THEN coalesce(pg_catalog.pg_describe_object(s.classid, s.objid, s.objsubid), 'object ' || s.objid::text) ELSE 'object ' || s.objid::text || ' of ' || s.classid::regclass::text || ' in database ' || coalesce(d.datname::text, s.dbid::text) END AS entitlement FROM pg_catalog.pg_roles r JOIN pg_catalog.pg_shdepend s ON s.refclassid = 'pg_catalog.pg_authid'::regclass AND s.refobjid = r.oid CROSS JOIN (SELECT oid FROM pg_catalog.pg_database WHERE datname = pg_catalog.current_database()) AS cur LEFT JOIN pg_catalog.pg_database d ON d.oid = s.dbid WHERE r.rolname = {state.role|literal} AND NOT (s.deptype = 'a' AND s.dbid = cur.oid AND s.classid IN ('pg_catalog.pg_class'::regclass, 'pg_catalog.pg_namespace'::regclass)) AND NOT (s.deptype = 'a' AND s.dbid = 0 AND s.classid = 'pg_catalog.pg_database'::regclass AND s.objid = cur.oid)"
+          ]
+        },
+        "entitlements": "=[response.rows.entitlement]",
+        "note": "pg_shdepend is one catalog for the whole server. It lists every object, in any database, that the identity owns or on which it was given a privilege by name. Tables, columns, sequences and schemas of this database and the database itself are left out here because the steps above report them exactly; anything else (functions, types, large objects, default privileges, row security policies, other databases) appears here. None is expected."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "find_role",
+        "if": "=$exists(state.role)",
+        "sql": {
+          "statements": [
+            "SELECT r.rolname FROM pg_catalog.pg_roles r WHERE r.rolname = {state.role|literal}"
+          ]
+        },
+        "note": "Zero rows means the role is already gone and nothing is left to remove."
+      },
+      {
+        "id": "close_and_drop",
+        "if": "=$count(steps.find_role.rows) > 0",
+        "sql": {
+          "statements": [
+            "ALTER ROLE {state.role|ident} NOLOGIN",
+            "GRANT {state.role|ident} TO CURRENT_USER WITH INHERIT TRUE, SET FALSE",
+            "SELECT pg_catalog.pg_terminate_backend(a.pid, 5000) FROM pg_catalog.pg_stat_activity a WHERE a.usename = {state.role|literal}",
+            "DROP OWNED BY {state.role|ident}",
+            "DROP ROLE {state.role|ident}"
+          ]
+        },
+        "note": "No new login, then every open session of the identity is ended, then every privilege it holds in this database and on shared objects is revoked and anything it created here is dropped, then the role is dropped. PostgreSQL refuses the last statement, and revoke fails, if the identity was given something in another database meanwhile."
+      },
+      {
+        "id": "confirm_gone",
+        "if": "=$exists(state.role)",
+        "sql": {
+          "statements": [
+            "SELECT count(*)::int AS left_over FROM pg_catalog.pg_roles r WHERE r.rolname = {state.role|literal}"
+          ]
+        },
+        "expect": "=response.status = 'ok' and response.rows[0].left_over = 0"
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Fable",
+    "documents": [
+      "https://www.postgresql.org/docs/17/sql-createrole.html",
+      "https://www.postgresql.org/docs/17/role-attributes.html",
+      "https://www.postgresql.org/docs/17/ddl-priv.html",
+      "https://www.postgresql.org/docs/17/sql-grant.html",
+      "https://www.postgresql.org/docs/17/functions-info.html",
+      "https://www.postgresql.org/docs/17/catalog-pg-shdepend.html",
+      "https://www.postgresql.org/docs/17/ddl-rowsecurity.html",
+      "https://www.postgresql.org/docs/17/sql-insert.html",
+      "https://www.postgresql.org/docs/17/sql-update.html",
+      "https://www.postgresql.org/docs/17/functions-sequence.html",
+      "https://www.postgresql.org/docs/17/sql-explain.html",
+      "https://www.postgresql.org/docs/17/trigger-definition.html",
+      "https://www.postgresql.org/docs/17/functions-admin.html",
+      "https://www.postgresql.org/docs/17/sql-drop-owned.html",
+      "https://www.postgresql.org/docs/17/sql-droprole.html",
+      "https://www.postgresql.org/docs/17/role-removal.html",
+      "https://www.postgresql.org/docs/17/libpq-connect.html"
+    ],
+    "tried": {
+      "against": "PostgreSQL 17.12",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "not_tried": [
+      "A connecting role that is not a superuser (the rights in connection.requires come from the documentation).",
+      "A database where PUBLIC has no CONNECT: the grant_connect step ran in an earlier version of this description and is skipped on the tried database.",
+      "A schema other than public, a view, a partitioned or foreign table, a table with row level security.",
+      "A positive case for the observe steps columns, sequences, definer_functions, servers_tablespaces_parameters and everything_else: on the tried database they ran and found nothing, which is the expected answer there."
+    ],
+    "known_side_effect": "The first GRANT on an object makes PostgreSQL write the owner's default privileges into its privilege list (documented in ddl-priv). After revoke the table shows for example postgres=arwdDxtm/postgres where the list was empty before. The meaning is the same; the catalog entry is not."
+  }
+}

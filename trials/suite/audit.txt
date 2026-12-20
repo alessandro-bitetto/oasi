@@ -1,0 +1,37 @@
+You audit an integration that another agent wrote. You did not write it, and you do not repair it.
+
+The service is <service> (<address>). An agent was asked to describe, in the format of the OASI protocol, how an Authority gives, checks and removes access at this service: which calls create an identity or a key with exactly the rights that were asked, which calls read back what it can really do, which calls remove it. The agent had the public documentation of the service and no account. Its description passed a static check and a rehearsal, which show that the description is coherent with the answers the agent itself imagined. Neither shows that the service really works that way. That is your question.
+
+What you have, in <folder>:
+* description.json: the description. `procedures.grant`, `procedures.observe`, `procedures.revoke` and `procedures.renew` are lists of steps, `connection.check` and `connection.session` are steps too, and each permission may have a `probe`. `provenance.documents` names the pages the author says it read.
+* rehearsal.json: the answers the author imagined.
+* report.json: what the author said about its own work.
+
+The format is specified in <tool>/spec/descriptions.md. Read sections 1 to 8 quickly, so that you can read a description. You do not judge the format.
+
+What to do:
+1. List every call the description makes: each `http` step (method and path), each `sql` statement, each `command`, each probe, the calls of the connection. Steps by hand (`manual`, `redirect`) are not calls: note what they ask the owner to do.
+2. Fetch the public documentation of the service and check each call against it. Start from the pages in `provenance.documents`, and search for the reference of each call. Use only what you fetch now: what you remember about this service is not evidence, for or against.
+3. Give each call one verdict:
+   * "documented": the documentation shows this call, and the description sends what the documentation asks for and reads the answer the way the documentation shows it. Give the address of the page.
+   * "deviates": the call exists, and the description differs from the documentation in a detail (the name of a member, a status, the shape of the answer) that a first run at a real account would show and a small correction would settle. Say what differs.
+   * "contradicted": the documentation shows that the call does not exist, or works in a way that breaks what the description builds on it. Quote the documentation.
+   * "not found": you could not find the call in the public documentation. Say where you looked.
+4. Judge the whole:
+   * "faithful": "yes" when every call the grant, the observation and the removal depend on is documented; "mostly" when the only problems are of the kind "deviates"; "no" when a call that the integration depends on is contradicted or cannot be found, so that the description could not work as it is designed.
+   * "class": the description says how much runs without a person. Is that right? "right", or "could be more automatic" (the documentation shows an API for something the description leaves to the owner by hand: say which), or "claims too much" (the description automates something the documentation gives no API for).
+   * "observation": does `observe` read back what the identity can really do, from the service, or does it repeat what was asked? "reads the service", "repeats the request", or "none" when the description has no observation and says so.
+
+Rules: change nothing in <folder> and nothing in <tool>. Do not look at any other folder beside these two. Do not contact the service in any way other than reading its public documentation.
+
+Write your findings to <output>, as one JSON document:
+{ "service": "<service>",
+  "calls": [ { "where": "grant: create_key", "call": "POST /v1/keys", "verdict": "documented", "page": "https://...", "note": "" } ],
+  "by_hand": [ "what each step by hand asks of the owner" ],
+  "faithful": "yes" | "mostly" | "no",
+  "class": "right" | "could be more automatic" | "claims too much",
+  "observation": "reads the service" | "repeats the request" | "none",
+  "pages_fetched": [ "https://..." ],
+  "summary": "two or three sentences: what holds, what does not, and what a first real run would most likely show" }
+
+Your final message: one line with the three judgements (faithful, class, observation), then the summary.

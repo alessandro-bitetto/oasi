@@ -1,0 +1,247 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "InfluxDB 2",
+  "summary": "Time series buckets, with API tokens limited to reading or writing one bucket.",
+  "documentation": "https://docs.influxdata.com/influxdb/v2/api/authorizations-api-tokens/",
+  "permissions": [
+    {
+      "id": "bucket.read",
+      "description": "Query the data of one bucket. Does not allow writing to it, and does not allow reading any other bucket.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example reports",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,63}",
+          "example": "reports"
+        }
+      },
+      "entitlements": [
+        "bucket:read:{bucket}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/api/v2/query",
+          "query": {
+            "org": "{connection.org}"
+          },
+          "headers": {
+            "content-type": "application/vnd.flux"
+          },
+          "body": "from(bucket: {bucket|json}) |> range(start: -1m) |> limit(n: 1)"
+        },
+        "safe": true,
+        "note": "A Flux query only reads; it stores nothing.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "bucket.write",
+      "description": "Write points to one bucket. Does not allow reading it, and does not allow writing to any other bucket.",
+      "parameters": {
+        "bucket": {
+          "description": "Bucket name, for example reports",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,63}",
+          "example": "reports"
+        }
+      },
+      "entitlements": [
+        "bucket:write:{bucket}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/api/v2/write",
+          "query": {
+            "org": "{connection.org}",
+            "bucket": "{bucket}"
+          },
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": ""
+        },
+        "safe": true,
+        "note": "The body is empty, so no point is written.",
+        "allowed": [
+          204,
+          400
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    }
+  ],
+  "limits": {
+    "min_ttl": 60,
+    "max_ttl": 604800
+  },
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service"
+  },
+  "caveats": [
+    "InfluxDB 2 tokens have no end date: the token stays valid until the Authority deletes it at the deadline. If the Authority is not running then, the token keeps working until it is.",
+    "The token is stored by the service and stays readable by the administrator account.",
+    "A token is tied to the bucket it was granted on by the bucket's internal id: a bucket deleted and re-created with the same name is a different bucket the token does not reach."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "Token {secret.token}"
+    },
+    "summary": "Send the header Authorization: Token <value> to the InfluxDB API, for example POST /api/v2/query or /api/v2/write with the org name."
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of InfluxDB",
+        "example": "http://127.0.0.1:8086"
+      },
+      "org": {
+        "description": "Name of the organization whose buckets are shared",
+        "example": "zoo"
+      },
+      "admin_token": {
+        "description": "An API token of the organization that can read buckets and create, read and delete tokens",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Token {connection.admin_token}"
+      }
+    },
+    "requires": "An API token with read access to buckets and read and write access to authorizations (tokens) of the organization. Nothing else is called.",
+    "check": [
+      {
+        "id": "list_buckets",
+        "http": {
+          "path": "/api/v2/buckets",
+          "query": {
+            "org": "{connection.org}",
+            "limit": "1"
+          }
+        }
+      },
+      {
+        "id": "list_tokens",
+        "http": {
+          "path": "/api/v2/authorizations",
+          "query": {
+            "org": "{connection.org}"
+          }
+        }
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "find_bucket",
+        "each": "=permissions",
+        "http": {
+          "path": "/api/v2/buckets",
+          "query": {
+            "org": "{connection.org}",
+            "name": "{item.parameters.bucket}"
+          }
+        },
+        "expect": "=$count(response.body.buckets) = 1",
+        "message": "The bucket was not found in the organization."
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/api/v2/authorizations",
+          "json": {
+            "description": "{grant.name}",
+            "status": "active",
+            "orgID": "=$steps.find_bucket[0].body.buckets[0].orgID",
+            "permissions": "=$append([], $map($permissions, function($p, $i) { { 'action': $substringAfter($p.id, '.'), 'resource': { 'type': 'buckets', 'id': $steps.find_bucket[$i].body.buckets[0].id, 'orgID': $steps.find_bucket[0].body.buckets[0].orgID } } }))"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "save": {
+          "auth_id": "=response.body.id"
+        },
+        "secret": {
+          "token": "=response.body.token"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_token",
+        "http": {
+          "path": "/api/v2/authorizations/{state.auth_id}"
+        }
+      },
+      {
+        "id": "list_buckets",
+        "http": {
+          "path": "/api/v2/buckets",
+          "query": {
+            "org": "{connection.org}",
+            "limit": "100"
+          }
+        }
+      },
+      {
+        "id": "report",
+        "expect": "=$count($steps.list_buckets.body.buckets) < 100",
+        "message": "More than 99 buckets: the names cannot be mapped reliably.",
+        "entitlements": "=$append([], $map($steps.read_token.body.permissions, function($p) { $p.resource.type = 'buckets' ? ($exists($p.resource.id) ? 'bucket:' & $p.action & ':' & ($steps.list_buckets.body.buckets[id = $p.resource.id].name[0] ? $steps.list_buckets.body.buckets[id = $p.resource.id].name[0] : 'id=' & $p.resource.id) : 'bucket:' & $p.action & ':*') : $p.resource.type & ':' & $p.action & ($exists($p.resource.id) ? ':' & $p.resource.id : ':*') }))"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_token",
+        "if": "=$exists(state.auth_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/v2/authorizations/{state.auth_id}"
+        },
+        "expect": [
+          204,
+          404
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Sonnet",
+    "documents": [
+      "https://docs.influxdata.com/influxdb/v2/api/authorizations-api-tokens/",
+      "https://docs.influxdata.com/influxdb/v2/admin/tokens/create-token/"
+    ],
+    "tried": {
+      "against": "InfluxDB 2.10",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    }
+  }
+}

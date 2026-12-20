@@ -1,0 +1,339 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "https://slack.com/?team={connection.team_id}",
+  "name": "Slack workspace",
+  "summary": "Channels of one Slack workspace, through a dedicated Slack app per grant whose bot is added to the named channel.",
+  "documentation": "https://docs.slack.dev/reference/methods",
+  "permissions": [
+    {
+      "id": "channel.read",
+      "description": "Read the messages and threads of one channel, public or private, as the grant's own app. The app sees only channels it is a member of; it is added to this one.",
+      "parameters": {
+        "channel": {
+          "description": "Channel id, for example C0123ABCDEF (in the channel's details)",
+          "pattern": "[CG][A-Z0-9]{8,12}"
+        }
+      },
+      "native": {
+        "scopes": [
+          "channels:history",
+          "groups:history"
+        ]
+      },
+      "entitlements": [
+        "scope:channels:history",
+        "scope:groups:history",
+        "member:{channel}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/conversations.history",
+          "query": {
+            "channel": "{channel}",
+            "limit": "1"
+          }
+        },
+        "allowed": "=response.status = 200 and response.body.ok = true",
+        "refused": "=response.status = 200 and response.body.ok = false and response.body.error in ['missing_scope', 'not_in_channel', 'channel_not_found', 'not_authed', 'invalid_auth', 'token_revoked', 'token_expired', 'account_inactive']"
+      }
+    },
+    {
+      "id": "channel.post",
+      "description": "Post messages as the grant's own app in one channel. Does not allow reading the channel. Messages stay after the access ends.",
+      "parameters": {
+        "channel": {
+          "description": "Channel id, for example C0123ABCDEF (in the channel's details)",
+          "pattern": "[CG][A-Z0-9]{8,12}"
+        }
+      },
+      "native": {
+        "scopes": [
+          "chat:write"
+        ]
+      },
+      "entitlements": [
+        "scope:chat:write",
+        "member:{channel}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/api/chat.postMessage",
+          "json": {
+            "channel": "{channel}",
+            "text": ""
+          }
+        },
+        "safe": true,
+        "note": "A message without text is refused with no_text after the scope and the membership are checked, so nothing is posted.",
+        "allowed": "=response.status = 200 and response.body.ok = false and response.body.error = 'no_text'",
+        "refused": "=response.status = 200 and response.body.ok = false and response.body.error in ['missing_scope', 'not_in_channel', 'channel_not_found', 'not_authed', 'invalid_auth', 'token_revoked', 'token_expired', 'account_inactive']"
+      }
+    },
+    {
+      "id": "channels.list",
+      "description": "See the names, topics and member counts of every public channel of the workspace. Slack cannot narrow this to some channels.",
+      "native": {
+        "scopes": [
+          "channels:read"
+        ]
+      },
+      "entitlements": [
+        "scope:channels:read"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/conversations.list",
+          "query": {
+            "types": "public_channel",
+            "limit": "1"
+          }
+        },
+        "allowed": "=response.status = 200 and response.body.ok = true",
+        "refused": "=response.status = 200 and response.body.ok = false and response.body.error in ['missing_scope', 'not_authed', 'invalid_auth', 'token_revoked', 'token_expired', 'account_inactive']"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.channel)) <= 1",
+      "message": "One request can name one channel: Slack scopes hold in every channel the app belongs to, so reading one channel and posting in another would give both in both."
+    }
+  ],
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "Slack scopes hold in the whole workspace. The channel limit is the app's channel membership: any member can add the app to more channels, and observation sees memberships only in channels the connecting person can see.",
+    "Slack has no end date for an app's access: the Authority deletes the app at the deadline. The bot token itself is replaced every 12 hours.",
+    "Messages the app posted, and files it shared, stay after the access ends.",
+    "A workspace that requires admin approval of apps holds the consent until an admin approves the app.",
+    "The connecting person's token can create and delete apps and add members to the channels that person is in; it is the most powerful secret of this connection.",
+    "Creating apps is rate limited (Tier 2, about 20 a minute); a busy Authority can be refused for a while."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "https://slack.com"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.access_token}"
+    },
+    "expires": "=state.token_expires",
+    "summary": "A Slack bot token of an app made for this grant. Call https://slack.com/api/<method> with it. It lasts 12 hours and is renewed until the grant ends."
+  },
+  "connection": {
+    "inputs": {
+      "team_id": {
+        "description": "Workspace id, for example T0123ABCD"
+      },
+      "manager_token": {
+        "description": "The user token (xoxp-) of the owner's manager app, from its OAuth & Permissions page",
+        "secret": true
+      }
+    },
+    "origins": [
+      "https://slack.com"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {connection.manager_token}"
+      }
+    },
+    "requires": "A Slack app made once by the owner in this workspace, not distributed, used as manager app: user token scopes app_configurations:write, channels:write.invites, groups:write.invites, channels:read and groups:read, no bot scopes, token rotation off, installed by the owner, whose user token is given here. The Authority creates one app per grant with it, adds that app's bot to the named channel (the owner must be a member of the channel), reads the bot's channel memberships, and deletes the app at the end.",
+    "check": [
+      {
+        "id": "scopes",
+        "http": {
+          "path": "/api/auth.test"
+        },
+        "expect": "=response.body.ok = true and response.body.team_id = connection.team_id and $contains(response.headers.'x-oauth-scopes', 'app_configurations:write') and $contains(response.headers.'x-oauth-scopes', 'channels:write.invites')",
+        "message": "The token is not a user token of this workspace with app_configurations:write and channels:write.invites."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_app",
+        "http": {
+          "method": "POST",
+          "path": "/api/apps.manifest.create",
+          "json": {
+            "manifest": {
+              "=": [
+                "$string({",
+                "  'display_information': { 'name': grant.name, 'description': 'OASI grant ' & grant.id },",
+                "  'features': { 'bot_user': { 'display_name': grant.name, 'always_online': false } },",
+                "  'oauth_config': { 'redirect_urls': [grant.callback], 'scopes': { 'bot': $distinct(permissions.native.scopes) } },",
+                "  'settings': { 'token_rotation_enabled': true, 'org_deploy_enabled': false, 'socket_mode_enabled': false }",
+                "})"
+              ]
+            }
+          }
+        },
+        "expect": "=response.status = 200 and response.body.ok = true",
+        "message": "Slack did not create the app {grant.name}.",
+        "save": {
+          "app_id": "=response.body.app_id",
+          "client_id": "=response.body.credentials.client_id",
+          "scopes": "=$join($distinct(permissions.native.scopes), ',')"
+        },
+        "secret": {
+          "client_secret": "=response.body.credentials.client_secret"
+        }
+      },
+      {
+        "id": "consent",
+        "redirect": {
+          "url": "https://slack.com/oauth/v2/authorize?client_id={state.client_id|url}&scope={state.scopes|url}&team={connection.team_id|url}&redirect_uri={grant.callback|url}&state={callback.state}",
+          "title": "Install the app {grant.name} in Slack",
+          "instructions": [
+            "Slack shows the app made for this request and what it may do.",
+            "Check that the scopes are the ones you approved, then click Allow."
+          ]
+        },
+        "expect": "=$exists(response.query.code)",
+        "message": "The installation was not allowed in Slack.",
+        "secret": {
+          "code": "=response.query.code"
+        }
+      },
+      {
+        "id": "exchange",
+        "http": {
+          "method": "POST",
+          "path": "/api/oauth.v2.access",
+          "form": {
+            "code": "{secret.code}",
+            "redirect_uri": "{grant.callback}"
+          },
+          "auth": {
+            "type": "basic",
+            "username": "{state.client_id}",
+            "password": "{secret.client_secret}"
+          }
+        },
+        "expect": "=response.status = 200 and response.body.ok = true and response.body.team.id = connection.team_id",
+        "message": "Slack did not issue a token for the app {grant.name} in this workspace.",
+        "save": {
+          "bot_user_id": "=response.body.bot_user_id",
+          "token_expires": "=$unix() + response.body.expires_in"
+        },
+        "secret": {
+          "access_token": "=response.body.access_token",
+          "refresh_token": "=response.body.refresh_token"
+        }
+      },
+      {
+        "id": "add_to_channel",
+        "each": "=[$distinct(permissions.parameters.channel)]",
+        "http": {
+          "method": "POST",
+          "path": "/api/conversations.invite",
+          "json": {
+            "channel": "{item}",
+            "users": "{state.bot_user_id}"
+          }
+        },
+        "expect": "=response.status = 200 and (response.body.ok = true or response.body.error = 'already_in_channel')",
+        "message": "The app could not be added to the channel: is the connecting person a member of it?"
+      }
+    ],
+    "renew": [
+      {
+        "id": "refresh",
+        "http": {
+          "method": "POST",
+          "path": "/api/oauth.v2.access",
+          "form": {
+            "grant_type": "refresh_token",
+            "refresh_token": "{secret.refresh_token}"
+          },
+          "auth": {
+            "type": "basic",
+            "username": "{state.client_id}",
+            "password": "{secret.client_secret}"
+          }
+        },
+        "expect": "=response.status = 200 and response.body.ok = true",
+        "save": {
+          "token_expires": "=$unix() + response.body.expires_in"
+        },
+        "secret": {
+          "access_token": "=response.body.access_token",
+          "refresh_token": "=response.body.refresh_token"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "scopes",
+        "http": {
+          "path": "/api/auth.test",
+          "auth": "credential"
+        },
+        "expect": "=response.status = 200 and response.body.ok = true and response.body.user_id = state.bot_user_id",
+        "entitlements": "=[$split(response.headers.'x-oauth-scopes', ',').$trim($)[$ != ''].('scope:' & $)]"
+      },
+      {
+        "id": "memberships",
+        "http": {
+          "path": "/api/users.conversations",
+          "query": {
+            "user": "{state.bot_user_id}",
+            "types": "public_channel,private_channel",
+            "exclude_archived": "true",
+            "limit": "999"
+          }
+        },
+        "expect": "=response.status = 200 and response.body.ok = true and ($not($exists(response.body.response_metadata.next_cursor)) or response.body.response_metadata.next_cursor = '')",
+        "message": "Slack did not list the app's channels in one page.",
+        "entitlements": "=[response.body.channels.('member:' & id)]"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "revoke_token",
+        "if": "=$exists(secret.access_token)",
+        "http": {
+          "method": "POST",
+          "path": "/api/auth.revoke",
+          "auth": "credential"
+        },
+        "expect": "=response.status = 200 and (response.body.ok = true or response.body.error in ['invalid_auth', 'token_revoked', 'token_expired', 'account_inactive', 'not_authed'])"
+      },
+      {
+        "id": "delete_app",
+        "if": "=$exists(state.app_id)",
+        "http": {
+          "method": "POST",
+          "path": "/api/apps.manifest.delete",
+          "json": {
+            "app_id": "{state.app_id}"
+          }
+        },
+        "expect": "=response.status = 200 and (response.body.ok = true or response.body.error in ['app_not_found', 'invalid_app_id'])",
+        "message": "Slack did not delete the app {grant.name}: delete it at https://api.slack.com/apps."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://docs.slack.dev/reference/methods/apps.manifest.create",
+      "https://docs.slack.dev/reference/methods/apps.manifest.delete",
+      "https://docs.slack.dev/reference/scopes/app_configurations.write",
+      "https://docs.slack.dev/app-management/add-to-slack/",
+      "https://docs.slack.dev/reference/methods/oauth.v2.access",
+      "https://docs.slack.dev/authentication/using-token-rotation",
+      "https://docs.slack.dev/reference/methods/conversations.invite",
+      "https://docs.slack.dev/reference/methods/users.conversations"
+    ]
+  }
+}

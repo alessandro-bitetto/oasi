@@ -1,0 +1,24 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "authority",
+  "authority": "https://authority.example",
+  "name": "Example Authority",
+  "keys": [
+    {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "VLEasBZ4jAWQAGDKZ_DOO4Bt4YSuhdyXYJ1g9sCZFvw",
+      "y": "UKMu_zGw-mVUOEXtxUq6vyEY8E7Yj8SucgC3KaleyRA",
+      "use": "sig",
+      "kid": "YeX0NCefAgkBnsIR4LnlwmBLo0oP6oVtIFvQ5T806ec"
+    }
+  ],
+  "services": [
+    {
+      "service": "https://notes.example",
+      "name": "Notes",
+      "description": "https://authority.example/services/https%3A%2F%2Fnotes.example"
+    }
+  ],
+  "proposals": true
+}

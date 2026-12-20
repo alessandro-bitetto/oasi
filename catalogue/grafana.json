@@ -1,0 +1,285 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Grafana",
+  "summary": "Dashboards and folders: access to one folder through a service account with a token that expires.",
+  "documentation": "https://grafana.com/docs/grafana/latest/developers/http_api/",
+  "permissions": [
+    {
+      "id": "grafana.folder.view",
+      "description": "View one folder and the dashboards, alert rules, library panels and annotations inside it. Changes nothing. Gives nothing outside that folder (no data sources, no other folders, no organization settings).",
+      "parameters": {
+        "folder": {
+          "description": "Folder uid, for example ops (the last part of the folder's URL)",
+          "pattern": "[A-Za-z0-9_-]{1,40}",
+          "example": "ops"
+        }
+      },
+      "native": {
+        "level": "View",
+        "actions": [
+          "alert.rules:read",
+          "alert.silences:read",
+          "annotations:read",
+          "dashboards:read",
+          "folders:read",
+          "library.panels:read"
+        ]
+      },
+      "entitlements": "=( $f := folder; permission.native.actions.($ & ' folders:uid:' & $f) )",
+      "probe": {
+        "http": {
+          "path": "/api/folders/{folder}"
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "grafana.folder.edit",
+      "description": "Edit one folder: create, change and delete dashboards, alert rules, silences, library panels, annotations and subfolders in it. Includes viewing it. Does not allow changing who has access to the folder.",
+      "parameters": {
+        "folder": {
+          "description": "Folder uid, for example ops (the last part of the folder's URL)",
+          "pattern": "[A-Za-z0-9_-]{1,40}",
+          "example": "ops"
+        }
+      },
+      "native": {
+        "level": "Edit",
+        "actions": [
+          "alert.rules:create",
+          "alert.rules:delete",
+          "alert.rules:read",
+          "alert.rules:write",
+          "alert.silences:create",
+          "alert.silences:read",
+          "alert.silences:write",
+          "annotations:create",
+          "annotations:delete",
+          "annotations:read",
+          "annotations:write",
+          "dashboards:create",
+          "dashboards:delete",
+          "dashboards:read",
+          "dashboards:write",
+          "folders:create",
+          "folders:delete",
+          "folders:read",
+          "folders:write",
+          "library.panels:create",
+          "library.panels:delete",
+          "library.panels:read",
+          "library.panels:write"
+        ]
+      },
+      "entitlements": "=( $f := folder; permission.native.actions.($ & ' folders:uid:' & $f) )",
+      "probe": {
+        "http": {
+          "method": "PUT",
+          "path": "/api/folders/{folder}",
+          "json": {
+            "title": "oasi-probe",
+            "version": -5
+          }
+        },
+        "safe": true,
+        "note": "Version -5 never matches the folder's version, so Grafana answers 412 (version mismatch) after checking folders:write on this folder and stores nothing. Without the right it answers 403. An empty-title dashboard POST was tried first and is not usable: Grafana answers 400 before checking the folder.",
+        "allowed": [
+          412
+        ],
+        "refused": [
+          403
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.folder)) = 1",
+      "message": "One request can name one folder only: ask once for each folder."
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "folders:read folders:uid:sharedwithme",
+      "description": "Every identity of the organization can list the virtual 'Shared with me' folder (it shows only what was shared with the identity, so it is empty here)."
+    }
+  ],
+  "limits": {
+    "min_ttl": 60,
+    "max_ttl": 86400
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service"
+  },
+  "caveats": [
+    "The identity is a Grafana service account with the basic role None. It can still read its own profile (GET /api/user) and a few non-sensitive public endpoints such as /api/health, because every signed in identity can.",
+    "Access is the managed permission View or Edit on the folder. If the owner later adds that service account to a team, gives it an organization role, or the folder inherits permissions from a parent folder, observation reports the excess and the grant is removed.",
+    "The token stops working at the deadline, but the service account is only deleted by revoke (run by the Authority at the deadline). Until then an expired service account stays visible in Administration > Service accounts.",
+    "Grafana caches the permissions of an identity for a short time: the service account must not be used before its folder permission is set. This description creates the token last for that reason; do not change the order.",
+    "Folder permission View includes the folder's alert rules and library panels, and Edit includes writing them. These cannot be separated from dashboards in Grafana's folder permissions.",
+    "The password of the connecting account is held by the Authority. The token appears in the credential only."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "summary": "Send the token as a Bearer token in the Authorization header to the Grafana API.",
+    "headers": {
+      "authorization": "Bearer {secret.key}"
+    }
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the Grafana instance",
+        "example": "https://grafana.example"
+      },
+      "username": {
+        "description": "Login of the connecting Grafana user",
+        "example": "oasi-authority"
+      },
+      "password": {
+        "description": "Password of that user",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "basic",
+      "username": "{connection.username}",
+      "password": "{connection.password}"
+    },
+    "requires": "A Grafana user that can create, read and delete service accounts and their tokens (service accounts: create, read, write, delete), and set permissions on the folders to be shared (folders.permissions:write). Server Admin is not needed. Only service account, folder permission and token endpoints are called.",
+    "check": [
+      {
+        "id": "list_service_accounts",
+        "http": {
+          "path": "/api/serviceaccounts/search"
+        },
+        "note": "Read only."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_service_account",
+        "http": {
+          "method": "POST",
+          "path": "/api/serviceaccounts",
+          "json": {
+            "name": "{grant.name}",
+            "role": "None"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "Grafana did not create the service account.",
+        "save": {
+          "sa_id": "=$string(response.body.id)"
+        }
+      },
+      {
+        "id": "set_folder_permission",
+        "http": {
+          "method": "POST",
+          "path": "/api/access-control/folders/{permissions[0].parameters.folder}/users/{state.sa_id}",
+          "json": {
+            "permission": "=$exists(permissions[native.level = 'Edit']) ? 'Edit' : 'View'"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "Grafana did not set the permission on the folder (does the folder exist?)."
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/api/serviceaccounts/{state.sa_id}/tokens",
+          "json": {
+            "name": "{grant.name}",
+            "secondsToLive": "=grant.ttl"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "Grafana did not create the token.",
+        "save": {
+          "token_id": "=$string(response.body.id)"
+        },
+        "secret": {
+          "key": "=response.body.key"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_own_permissions",
+        "http": {
+          "path": "/api/access-control/user/permissions",
+          "auth": "credential"
+        },
+        "entitlements": "=$distinct($sort($reduce($each(response.body, function($v,$k){ [$v.($k & ' ' & $string($))] }), $append), function($a,$b){ $a > $b }))"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "find_service_account",
+        "if": "=$exists(state.sa_id)",
+        "http": {
+          "path": "/api/serviceaccounts/{state.sa_id}"
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "note": "Grafana answers 500 when it is asked to delete a service account that is already gone, so the removal looks first."
+      },
+      {
+        "id": "delete_service_account",
+        "if": "=$exists(steps.find_service_account) and steps.find_service_account.status = 200",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/serviceaccounts/{state.sa_id}"
+        },
+        "expect": [
+          200,
+          404
+        ]
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Sonnet",
+    "documents": [
+      "https://grafana.com/docs/grafana/latest/developers/http_api/"
+    ],
+    "tried": {
+      "against": "Grafana 11.6.0",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "revoke looks for the service account before deleting it: the service answers 500 to the deletion of one that is already gone, and the acceptance test runs a removal twice since the description was written."
+    ]
+  }
+}

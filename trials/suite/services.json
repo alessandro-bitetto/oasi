@@ -1,0 +1,2000 @@
+[
+ {
+  "id": "digitalocean",
+  "name": "DigitalOcean",
+  "address": "https://www.digitalocean.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "linode",
+  "name": "Linode (Akamai Cloud)",
+  "address": "https://www.linode.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "vultr",
+  "name": "Vultr",
+  "address": "https://www.vultr.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "hetzner-cloud",
+  "name": "Hetzner Cloud",
+  "address": "https://www.hetzner.com/cloud",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "ovhcloud",
+  "name": "OVHcloud",
+  "address": "https://www.ovhcloud.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "exoscale",
+  "name": "Exoscale",
+  "address": "https://www.exoscale.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "upcloud",
+  "name": "UpCloud",
+  "address": "https://upcloud.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "fly-io",
+  "name": "Fly.io",
+  "address": "https://fly.io",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "render",
+  "name": "Render",
+  "address": "https://render.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "railway",
+  "name": "Railway",
+  "address": "https://railway.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "heroku",
+  "name": "Heroku",
+  "address": "https://www.heroku.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "vercel",
+  "name": "Vercel",
+  "address": "https://vercel.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "netlify",
+  "name": "Netlify",
+  "address": "https://www.netlify.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "fastly",
+  "name": "Fastly",
+  "address": "https://www.fastly.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "bunny-net",
+  "name": "bunny.net",
+  "address": "https://bunny.net",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "backblaze-b2",
+  "name": "Backblaze B2",
+  "address": "https://www.backblaze.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "wasabi",
+  "name": "Wasabi",
+  "address": "https://wasabi.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "ibm-cloud",
+  "name": "IBM Cloud",
+  "address": "https://cloud.ibm.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "oracle-cloud-infrastructure",
+  "name": "Oracle Cloud Infrastructure",
+  "address": "https://www.oracle.com/cloud",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "alibaba-cloud",
+  "name": "Alibaba Cloud",
+  "address": "https://www.alibabacloud.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "microsoft-azure",
+  "name": "Microsoft Azure",
+  "address": "https://azure.microsoft.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "google-compute-engine",
+  "name": "Google Compute Engine",
+  "address": "https://cloud.google.com/compute",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "aws-secrets-manager",
+  "name": "AWS Secrets Manager",
+  "address": "https://aws.amazon.com/secrets-manager",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "amazon-ec2",
+  "name": "Amazon EC2",
+  "address": "https://aws.amazon.com/ec2",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "civo",
+  "name": "Civo",
+  "address": "https://www.civo.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "koyeb",
+  "name": "Koyeb",
+  "address": "https://www.koyeb.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "northflank",
+  "name": "Northflank",
+  "address": "https://northflank.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "upsun",
+  "name": "Upsun (Platform.sh)",
+  "address": "https://upsun.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "gcore",
+  "name": "Gcore",
+  "address": "https://gcore.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "ionos-cloud",
+  "name": "IONOS Cloud",
+  "address": "https://cloud.ionos.com",
+  "group": "Cloud and hosting"
+ },
+ {
+  "id": "mysql",
+  "name": "MySQL",
+  "address": "https://www.mysql.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "mariadb",
+  "name": "MariaDB",
+  "address": "https://mariadb.org",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "mongodb",
+  "name": "MongoDB (self-managed server)",
+  "address": "https://www.mongodb.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "redis",
+  "name": "Redis (open source server)",
+  "address": "https://redis.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "apache-cassandra",
+  "name": "Apache Cassandra",
+  "address": "https://cassandra.apache.org",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "scylladb",
+  "name": "ScyllaDB",
+  "address": "https://www.scylladb.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "cockroachdb",
+  "name": "CockroachDB",
+  "address": "https://www.cockroachlabs.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "yugabytedb",
+  "name": "YugabyteDB",
+  "address": "https://www.yugabyte.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "tidb",
+  "name": "TiDB",
+  "address": "https://www.pingcap.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "neo4j",
+  "name": "Neo4j",
+  "address": "https://neo4j.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "arangodb",
+  "name": "ArangoDB",
+  "address": "https://arangodb.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "elasticsearch",
+  "name": "Elasticsearch",
+  "address": "https://www.elastic.co/elasticsearch",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "opensearch",
+  "name": "OpenSearch",
+  "address": "https://opensearch.org",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "apache-solr",
+  "name": "Apache Solr",
+  "address": "https://solr.apache.org",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "typesense",
+  "name": "Typesense",
+  "address": "https://typesense.org",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "milvus",
+  "name": "Milvus",
+  "address": "https://milvus.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "weaviate",
+  "name": "Weaviate",
+  "address": "https://weaviate.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "etcd",
+  "name": "etcd",
+  "address": "https://etcd.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "microsoft-sql-server",
+  "name": "Microsoft SQL Server",
+  "address": "https://www.microsoft.com/sql-server",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "oracle-database",
+  "name": "Oracle Database",
+  "address": "https://www.oracle.com/database",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "snowflake",
+  "name": "Snowflake",
+  "address": "https://www.snowflake.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "databricks",
+  "name": "Databricks",
+  "address": "https://www.databricks.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "google-bigquery",
+  "name": "Google BigQuery",
+  "address": "https://cloud.google.com/bigquery",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "amazon-redshift",
+  "name": "Amazon Redshift",
+  "address": "https://aws.amazon.com/redshift",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "mongodb-atlas",
+  "name": "MongoDB Atlas",
+  "address": "https://www.mongodb.com/atlas",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "redis-cloud",
+  "name": "Redis Cloud",
+  "address": "https://redis.io/cloud",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "supabase",
+  "name": "Supabase",
+  "address": "https://supabase.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "neon",
+  "name": "Neon",
+  "address": "https://neon.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "planetscale",
+  "name": "PlanetScale",
+  "address": "https://planetscale.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "turso",
+  "name": "Turso",
+  "address": "https://turso.tech",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "upstash",
+  "name": "Upstash",
+  "address": "https://upstash.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "firebase",
+  "name": "Firebase",
+  "address": "https://firebase.google.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "couchbase",
+  "name": "Couchbase",
+  "address": "https://www.couchbase.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "trino",
+  "name": "Trino",
+  "address": "https://trino.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "singlestore",
+  "name": "SingleStore",
+  "address": "https://www.singlestore.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "aiven",
+  "name": "Aiven",
+  "address": "https://aiven.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "pinecone",
+  "name": "Pinecone",
+  "address": "https://www.pinecone.io",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "algolia",
+  "name": "Algolia",
+  "address": "https://www.algolia.com",
+  "group": "Databases and data platforms"
+ },
+ {
+  "id": "apache-kafka",
+  "name": "Apache Kafka",
+  "address": "https://kafka.apache.org",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "confluent-cloud",
+  "name": "Confluent Cloud",
+  "address": "https://www.confluent.io",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "redpanda",
+  "name": "Redpanda",
+  "address": "https://www.redpanda.com",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "nats",
+  "name": "NATS",
+  "address": "https://nats.io",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "apache-pulsar",
+  "name": "Apache Pulsar",
+  "address": "https://pulsar.apache.org",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "emqx",
+  "name": "EMQX",
+  "address": "https://www.emqx.com",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "activemq-artemis",
+  "name": "ActiveMQ Artemis",
+  "address": "https://activemq.apache.org",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "amazon-sqs",
+  "name": "Amazon SQS",
+  "address": "https://aws.amazon.com/sqs",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "google-cloud-pub-sub",
+  "name": "Google Cloud Pub/Sub",
+  "address": "https://cloud.google.com/pubsub",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "azure-service-bus",
+  "name": "Azure Service Bus",
+  "address": "https://azure.microsoft.com/products/service-bus",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "ably",
+  "name": "Ably",
+  "address": "https://ably.com",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "pusher",
+  "name": "Pusher",
+  "address": "https://pusher.com",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "pubnub",
+  "name": "PubNub",
+  "address": "https://www.pubnub.com",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "hivemq",
+  "name": "HiveMQ",
+  "address": "https://www.hivemq.com",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "centrifugo",
+  "name": "Centrifugo",
+  "address": "https://centrifugal.dev",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "eclipse-mosquitto",
+  "name": "Eclipse Mosquitto",
+  "address": "https://mosquitto.org",
+  "group": "Messaging and streaming"
+ },
+ {
+  "id": "bitbucket-cloud",
+  "name": "Bitbucket Cloud",
+  "address": "https://bitbucket.org",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "azure-devops",
+  "name": "Azure DevOps",
+  "address": "https://azure.microsoft.com/products/devops",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "jenkins",
+  "name": "Jenkins",
+  "address": "https://www.jenkins.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "circleci",
+  "name": "CircleCI",
+  "address": "https://circleci.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "buildkite",
+  "name": "Buildkite",
+  "address": "https://buildkite.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "teamcity",
+  "name": "TeamCity",
+  "address": "https://www.jetbrains.com/teamcity",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "argo-cd",
+  "name": "Argo CD",
+  "address": "https://argoproj.github.io/cd",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "octopus-deploy",
+  "name": "Octopus Deploy",
+  "address": "https://octopus.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "sonatype-nexus-repository",
+  "name": "Sonatype Nexus Repository",
+  "address": "https://www.sonatype.com/products/sonatype-nexus-repository",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "jfrog-artifactory",
+  "name": "JFrog Artifactory",
+  "address": "https://jfrog.com/artifactory",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "harbor",
+  "name": "Harbor",
+  "address": "https://goharbor.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "docker-hub",
+  "name": "Docker Hub",
+  "address": "https://hub.docker.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "quay",
+  "name": "Quay",
+  "address": "https://quay.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "npm-registry",
+  "name": "npm registry",
+  "address": "https://www.npmjs.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "pypi",
+  "name": "PyPI",
+  "address": "https://pypi.org",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "rubygems-org",
+  "name": "RubyGems.org",
+  "address": "https://rubygems.org",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "crates-io",
+  "name": "crates.io",
+  "address": "https://crates.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "sourcegraph",
+  "name": "Sourcegraph",
+  "address": "https://sourcegraph.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "sonarqube",
+  "name": "SonarQube",
+  "address": "https://www.sonarsource.com/products/sonarqube",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "snyk",
+  "name": "Snyk",
+  "address": "https://snyk.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "codecov",
+  "name": "Codecov",
+  "address": "https://about.codecov.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "launchdarkly",
+  "name": "LaunchDarkly",
+  "address": "https://launchdarkly.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "unleash",
+  "name": "Unleash",
+  "address": "https://www.getunleash.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "flagsmith",
+  "name": "Flagsmith",
+  "address": "https://www.flagsmith.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "hcp-terraform",
+  "name": "HCP Terraform",
+  "address": "https://www.hashicorp.com/products/terraform",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "pulumi-cloud",
+  "name": "Pulumi Cloud",
+  "address": "https://www.pulumi.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "spacelift",
+  "name": "Spacelift",
+  "address": "https://spacelift.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "ansible-awx",
+  "name": "Ansible AWX",
+  "address": "https://www.ansible.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "rundeck",
+  "name": "Rundeck",
+  "address": "https://www.rundeck.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "portainer",
+  "name": "Portainer",
+  "address": "https://www.portainer.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "rancher",
+  "name": "Rancher",
+  "address": "https://www.rancher.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "hashicorp-nomad",
+  "name": "HashiCorp Nomad",
+  "address": "https://www.nomadproject.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "proxmox-ve",
+  "name": "Proxmox VE",
+  "address": "https://www.proxmox.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "openstack-keystone",
+  "name": "OpenStack Keystone",
+  "address": "https://www.openstack.org",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "ceph-object-gateway",
+  "name": "Ceph Object Gateway",
+  "address": "https://ceph.io",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "postman",
+  "name": "Postman",
+  "address": "https://www.postman.com",
+  "group": "Source control, delivery and platform tools"
+ },
+ {
+  "id": "datadog",
+  "name": "Datadog",
+  "address": "https://www.datadoghq.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "new-relic",
+  "name": "New Relic",
+  "address": "https://newrelic.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "sentry",
+  "name": "Sentry",
+  "address": "https://sentry.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "grafana-cloud",
+  "name": "Grafana Cloud",
+  "address": "https://grafana.com/products/cloud",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "splunk",
+  "name": "Splunk",
+  "address": "https://www.splunk.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "sumo-logic",
+  "name": "Sumo Logic",
+  "address": "https://www.sumologic.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "honeycomb",
+  "name": "Honeycomb",
+  "address": "https://www.honeycomb.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "dynatrace",
+  "name": "Dynatrace",
+  "address": "https://www.dynatrace.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "pagerduty",
+  "name": "PagerDuty",
+  "address": "https://www.pagerduty.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "atlassian-statuspage",
+  "name": "Atlassian Statuspage",
+  "address": "https://www.atlassian.com/software/statuspage",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "better-stack",
+  "name": "Better Stack",
+  "address": "https://betterstack.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "uptimerobot",
+  "name": "UptimeRobot",
+  "address": "https://uptimerobot.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "rollbar",
+  "name": "Rollbar",
+  "address": "https://rollbar.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "bugsnag",
+  "name": "Bugsnag",
+  "address": "https://www.bugsnag.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "logz-io",
+  "name": "Logz.io",
+  "address": "https://logz.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "graylog",
+  "name": "Graylog",
+  "address": "https://graylog.org",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "zabbix",
+  "name": "Zabbix",
+  "address": "https://www.zabbix.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "checkmk",
+  "name": "Checkmk",
+  "address": "https://checkmk.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "netdata",
+  "name": "Netdata",
+  "address": "https://www.netdata.cloud",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "incident-io",
+  "name": "incident.io",
+  "address": "https://incident.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "firehydrant",
+  "name": "FireHydrant",
+  "address": "https://firehydrant.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "rootly",
+  "name": "Rootly",
+  "address": "https://rootly.com",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "healthchecks-io",
+  "name": "Healthchecks.io",
+  "address": "https://healthchecks.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "cronitor",
+  "name": "Cronitor",
+  "address": "https://cronitor.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "signoz",
+  "name": "SigNoz",
+  "address": "https://signoz.io",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "kibana",
+  "name": "Kibana",
+  "address": "https://www.elastic.co/kibana",
+  "group": "Observability and incidents"
+ },
+ {
+  "id": "okta",
+  "name": "Okta",
+  "address": "https://www.okta.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "auth0",
+  "name": "Auth0",
+  "address": "https://auth0.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "microsoft-entra-id",
+  "name": "Microsoft Entra ID",
+  "address": "https://www.microsoft.com/security/business/identity-access/microsoft-entra-id",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "google-workspace",
+  "name": "Google Workspace",
+  "address": "https://workspace.google.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "onelogin",
+  "name": "OneLogin",
+  "address": "https://www.onelogin.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "pingone",
+  "name": "PingOne",
+  "address": "https://www.pingidentity.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "jumpcloud",
+  "name": "JumpCloud",
+  "address": "https://jumpcloud.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "duo",
+  "name": "Duo",
+  "address": "https://duo.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "fusionauth",
+  "name": "FusionAuth",
+  "address": "https://fusionauth.io",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "authentik",
+  "name": "authentik",
+  "address": "https://goauthentik.io",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "zitadel",
+  "name": "ZITADEL",
+  "address": "https://zitadel.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "ory",
+  "name": "Ory",
+  "address": "https://www.ory.sh",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "freeipa",
+  "name": "FreeIPA",
+  "address": "https://www.freeipa.org",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "openldap",
+  "name": "OpenLDAP",
+  "address": "https://www.openldap.org",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "aws-iam-identity-center",
+  "name": "AWS IAM Identity Center",
+  "address": "https://aws.amazon.com/iam/identity-center",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "conjur",
+  "name": "Conjur",
+  "address": "https://www.conjur.org",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "1password",
+  "name": "1Password",
+  "address": "https://1password.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "bitwarden",
+  "name": "Bitwarden",
+  "address": "https://bitwarden.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "doppler",
+  "name": "Doppler",
+  "address": "https://www.doppler.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "infisical",
+  "name": "Infisical",
+  "address": "https://infisical.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "akeyless",
+  "name": "Akeyless",
+  "address": "https://www.akeyless.io",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "teleport",
+  "name": "Teleport",
+  "address": "https://goteleport.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "hashicorp-boundary",
+  "name": "HashiCorp Boundary",
+  "address": "https://www.boundaryproject.io",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "tailscale",
+  "name": "Tailscale",
+  "address": "https://tailscale.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "zerotier",
+  "name": "ZeroTier",
+  "address": "https://www.zerotier.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "netbird",
+  "name": "NetBird",
+  "address": "https://netbird.io",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "smallstep",
+  "name": "Smallstep",
+  "address": "https://smallstep.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "logto",
+  "name": "Logto",
+  "address": "https://logto.io",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "clerk",
+  "name": "Clerk",
+  "address": "https://clerk.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "stytch",
+  "name": "Stytch",
+  "address": "https://stytch.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "workos",
+  "name": "WorkOS",
+  "address": "https://workos.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "supertokens",
+  "name": "SuperTokens",
+  "address": "https://supertokens.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "casdoor",
+  "name": "Casdoor",
+  "address": "https://casdoor.org",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "crowdstrike-falcon",
+  "name": "CrowdStrike Falcon",
+  "address": "https://www.crowdstrike.com",
+  "group": "Identity, secrets and security"
+ },
+ {
+  "id": "jira-cloud",
+  "name": "Jira Cloud",
+  "address": "https://www.atlassian.com/software/jira",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "confluence-cloud",
+  "name": "Confluence Cloud",
+  "address": "https://www.atlassian.com/software/confluence",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "trello",
+  "name": "Trello",
+  "address": "https://trello.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "asana",
+  "name": "Asana",
+  "address": "https://asana.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "linear",
+  "name": "Linear",
+  "address": "https://linear.app",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "clickup",
+  "name": "ClickUp",
+  "address": "https://clickup.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "monday-com",
+  "name": "monday.com",
+  "address": "https://monday.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "notion",
+  "name": "Notion",
+  "address": "https://www.notion.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "airtable",
+  "name": "Airtable",
+  "address": "https://airtable.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "todoist",
+  "name": "Todoist",
+  "address": "https://www.todoist.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "miro",
+  "name": "Miro",
+  "address": "https://miro.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "figma",
+  "name": "Figma",
+  "address": "https://www.figma.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "microsoft-teams",
+  "name": "Microsoft Teams",
+  "address": "https://www.microsoft.com/microsoft-teams",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "discord",
+  "name": "Discord",
+  "address": "https://discord.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "zoom",
+  "name": "Zoom",
+  "address": "https://www.zoom.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "google-drive",
+  "name": "Google Drive",
+  "address": "https://developers.google.com/drive",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "dropbox",
+  "name": "Dropbox",
+  "address": "https://www.dropbox.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "box",
+  "name": "Box",
+  "address": "https://www.box.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "sharepoint",
+  "name": "SharePoint",
+  "address": "https://www.microsoft.com/microsoft-365/sharepoint",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "nextcloud",
+  "name": "Nextcloud",
+  "address": "https://nextcloud.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "mattermost",
+  "name": "Mattermost",
+  "address": "https://mattermost.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "rocket-chat",
+  "name": "Rocket.Chat",
+  "address": "https://www.rocket.chat",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "zulip",
+  "name": "Zulip",
+  "address": "https://zulip.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "matrix-synapse",
+  "name": "Matrix Synapse",
+  "address": "https://matrix.org",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "telegram-bot-api",
+  "name": "Telegram Bot API",
+  "address": "https://core.telegram.org",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "calendly",
+  "name": "Calendly",
+  "address": "https://calendly.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "cal-com",
+  "name": "Cal.com",
+  "address": "https://cal.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "docusign",
+  "name": "Docusign",
+  "address": "https://www.docusign.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "outline",
+  "name": "Outline",
+  "address": "https://www.getoutline.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "bookstack",
+  "name": "BookStack",
+  "address": "https://www.bookstackapp.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "mediawiki",
+  "name": "MediaWiki",
+  "address": "https://www.mediawiki.org",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "discourse",
+  "name": "Discourse",
+  "address": "https://www.discourse.org",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "ghost",
+  "name": "Ghost",
+  "address": "https://ghost.org",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "wordpress",
+  "name": "WordPress",
+  "address": "https://wordpress.org",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "contentful",
+  "name": "Contentful",
+  "address": "https://www.contentful.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "sanity",
+  "name": "Sanity",
+  "address": "https://www.sanity.io",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "strapi",
+  "name": "Strapi",
+  "address": "https://strapi.io",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "directus",
+  "name": "Directus",
+  "address": "https://directus.io",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "webflow",
+  "name": "Webflow",
+  "address": "https://webflow.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "shopify",
+  "name": "Shopify",
+  "address": "https://www.shopify.com",
+  "group": "Collaboration, content and files"
+ },
+ {
+  "id": "salesforce",
+  "name": "Salesforce",
+  "address": "https://www.salesforce.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "hubspot",
+  "name": "HubSpot",
+  "address": "https://www.hubspot.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "pipedrive",
+  "name": "Pipedrive",
+  "address": "https://www.pipedrive.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "zoho-crm",
+  "name": "Zoho CRM",
+  "address": "https://www.zoho.com/crm",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "zendesk",
+  "name": "Zendesk",
+  "address": "https://www.zendesk.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "freshdesk",
+  "name": "Freshdesk",
+  "address": "https://www.freshworks.com/freshdesk",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "intercom",
+  "name": "Intercom",
+  "address": "https://www.intercom.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "help-scout",
+  "name": "Help Scout",
+  "address": "https://www.helpscout.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "front",
+  "name": "Front",
+  "address": "https://front.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "gorgias",
+  "name": "Gorgias",
+  "address": "https://www.gorgias.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "mailchimp",
+  "name": "Mailchimp",
+  "address": "https://mailchimp.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "sendgrid",
+  "name": "SendGrid",
+  "address": "https://sendgrid.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "mailgun",
+  "name": "Mailgun",
+  "address": "https://www.mailgun.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "postmark",
+  "name": "Postmark",
+  "address": "https://postmarkapp.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "amazon-ses",
+  "name": "Amazon SES",
+  "address": "https://aws.amazon.com/ses",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "brevo",
+  "name": "Brevo",
+  "address": "https://www.brevo.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "klaviyo",
+  "name": "Klaviyo",
+  "address": "https://www.klaviyo.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "activecampaign",
+  "name": "ActiveCampaign",
+  "address": "https://www.activecampaign.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "customer-io",
+  "name": "Customer.io",
+  "address": "https://customer.io",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "braze",
+  "name": "Braze",
+  "address": "https://www.braze.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "segment",
+  "name": "Segment",
+  "address": "https://segment.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "mixpanel",
+  "name": "Mixpanel",
+  "address": "https://mixpanel.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "amplitude",
+  "name": "Amplitude",
+  "address": "https://amplitude.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "posthog",
+  "name": "PostHog",
+  "address": "https://posthog.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "google-analytics",
+  "name": "Google Analytics",
+  "address": "https://developers.google.com/analytics",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "matomo",
+  "name": "Matomo",
+  "address": "https://matomo.org",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "plausible-analytics",
+  "name": "Plausible Analytics",
+  "address": "https://plausible.io",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "servicenow",
+  "name": "ServiceNow",
+  "address": "https://www.servicenow.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "attio",
+  "name": "Attio",
+  "address": "https://attio.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "twilio",
+  "name": "Twilio",
+  "address": "https://www.twilio.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "vonage",
+  "name": "Vonage",
+  "address": "https://www.vonage.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "telnyx",
+  "name": "Telnyx",
+  "address": "https://telnyx.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "onesignal",
+  "name": "OneSignal",
+  "address": "https://onesignal.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "resend",
+  "name": "Resend",
+  "address": "https://resend.com",
+  "group": "Customers, marketing and communications"
+ },
+ {
+  "id": "paypal",
+  "name": "PayPal",
+  "address": "https://www.paypal.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "adyen",
+  "name": "Adyen",
+  "address": "https://www.adyen.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "square",
+  "name": "Square",
+  "address": "https://squareup.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "braintree",
+  "name": "Braintree",
+  "address": "https://www.braintreepayments.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "mollie",
+  "name": "Mollie",
+  "address": "https://www.mollie.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "checkout-com",
+  "name": "Checkout.com",
+  "address": "https://www.checkout.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "gocardless",
+  "name": "GoCardless",
+  "address": "https://gocardless.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "wise",
+  "name": "Wise",
+  "address": "https://wise.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "revolut-business",
+  "name": "Revolut Business",
+  "address": "https://www.revolut.com/business",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "plaid",
+  "name": "Plaid",
+  "address": "https://plaid.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "paddle",
+  "name": "Paddle",
+  "address": "https://www.paddle.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "chargebee",
+  "name": "Chargebee",
+  "address": "https://www.chargebee.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "recurly",
+  "name": "Recurly",
+  "address": "https://recurly.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "lemon-squeezy",
+  "name": "Lemon Squeezy",
+  "address": "https://www.lemonsqueezy.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "quickbooks-online",
+  "name": "QuickBooks Online",
+  "address": "https://quickbooks.intuit.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "xero",
+  "name": "Xero",
+  "address": "https://www.xero.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "freshbooks",
+  "name": "FreshBooks",
+  "address": "https://www.freshbooks.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "mercury",
+  "name": "Mercury",
+  "address": "https://mercury.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "coinbase",
+  "name": "Coinbase",
+  "address": "https://www.coinbase.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "kraken",
+  "name": "Kraken",
+  "address": "https://www.kraken.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "bamboohr",
+  "name": "BambooHR",
+  "address": "https://www.bamboohr.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "personio",
+  "name": "Personio",
+  "address": "https://www.personio.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "gusto",
+  "name": "Gusto",
+  "address": "https://gusto.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "deel",
+  "name": "Deel",
+  "address": "https://www.deel.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "workday",
+  "name": "Workday",
+  "address": "https://www.workday.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "hibob",
+  "name": "HiBob",
+  "address": "https://www.hibob.com",
+  "group": "Payments, finance and people"
+ },
+ {
+  "id": "openai-api",
+  "name": "OpenAI API",
+  "address": "https://platform.openai.com",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "claude-api",
+  "name": "Claude API",
+  "address": "https://www.anthropic.com",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "hugging-face",
+  "name": "Hugging Face",
+  "address": "https://huggingface.co",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "replicate",
+  "name": "Replicate",
+  "address": "https://replicate.com",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "cohere",
+  "name": "Cohere",
+  "address": "https://cohere.com",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "mistral-ai",
+  "name": "Mistral AI",
+  "address": "https://mistral.ai",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "together-ai",
+  "name": "Together AI",
+  "address": "https://www.together.ai",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "groq",
+  "name": "Groq",
+  "address": "https://groq.com",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "weights-and-biases",
+  "name": "Weights & Biases",
+  "address": "https://wandb.ai",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "mlflow",
+  "name": "MLflow",
+  "address": "https://mlflow.org",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "langsmith",
+  "name": "LangSmith",
+  "address": "https://www.langchain.com/langsmith",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "elevenlabs",
+  "name": "ElevenLabs",
+  "address": "https://elevenlabs.io",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "modal",
+  "name": "Modal",
+  "address": "https://modal.com",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "runpod",
+  "name": "Runpod",
+  "address": "https://www.runpod.io",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "azure-openai",
+  "name": "Azure OpenAI",
+  "address": "https://azure.microsoft.com/products/ai-services/openai-service",
+  "group": "AI and machine learning platforms"
+ },
+ {
+  "id": "amazon-route-53",
+  "name": "Amazon Route 53",
+  "address": "https://aws.amazon.com/route53",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "ns1",
+  "name": "NS1",
+  "address": "https://ns1.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "dnsimple",
+  "name": "DNSimple",
+  "address": "https://dnsimple.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "namecheap",
+  "name": "Namecheap",
+  "address": "https://www.namecheap.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "godaddy",
+  "name": "GoDaddy",
+  "address": "https://www.godaddy.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "gandi",
+  "name": "Gandi",
+  "address": "https://www.gandi.net",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "porkbun",
+  "name": "Porkbun",
+  "address": "https://porkbun.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "desec",
+  "name": "deSEC",
+  "address": "https://desec.io",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "powerdns",
+  "name": "PowerDNS",
+  "address": "https://www.powerdns.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "kong-gateway",
+  "name": "Kong Gateway",
+  "address": "https://konghq.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "apache-apisix",
+  "name": "Apache APISIX",
+  "address": "https://apisix.apache.org",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "tyk",
+  "name": "Tyk",
+  "address": "https://tyk.io",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "haproxy-data-plane-api",
+  "name": "HAProxy Data Plane API",
+  "address": "https://www.haproxy.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "opnsense",
+  "name": "OPNsense",
+  "address": "https://opnsense.org",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "mikrotik-routeros",
+  "name": "MikroTik RouterOS",
+  "address": "https://mikrotik.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "cisco-meraki",
+  "name": "Cisco Meraki",
+  "address": "https://meraki.cisco.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "ngrok",
+  "name": "ngrok",
+  "address": "https://ngrok.com",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "pi-hole",
+  "name": "Pi-hole",
+  "address": "https://pi-hole.net",
+  "group": "Networks, names and gateways"
+ },
+ {
+  "id": "metabase",
+  "name": "Metabase",
+  "address": "https://www.metabase.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "apache-superset",
+  "name": "Apache Superset",
+  "address": "https://superset.apache.org",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "apache-airflow",
+  "name": "Apache Airflow",
+  "address": "https://airflow.apache.org",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "n8n",
+  "name": "n8n",
+  "address": "https://n8n.io",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "dbt-cloud",
+  "name": "dbt Cloud",
+  "address": "https://www.getdbt.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "fivetran",
+  "name": "Fivetran",
+  "address": "https://www.fivetran.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "airbyte",
+  "name": "Airbyte",
+  "address": "https://airbyte.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "tableau",
+  "name": "Tableau",
+  "address": "https://www.tableau.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "power-bi",
+  "name": "Power BI",
+  "address": "https://www.microsoft.com/power-platform/products/power-bi",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "looker",
+  "name": "Looker",
+  "address": "https://cloud.google.com/looker",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "home-assistant",
+  "name": "Home Assistant",
+  "address": "https://www.home-assistant.io",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "temporal",
+  "name": "Temporal",
+  "address": "https://temporal.io",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "retool",
+  "name": "Retool",
+  "address": "https://retool.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "zapier",
+  "name": "Zapier",
+  "address": "https://zapier.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "prefect",
+  "name": "Prefect",
+  "address": "https://www.prefect.io",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "dagster",
+  "name": "Dagster",
+  "address": "https://dagster.io",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "nocodb",
+  "name": "NocoDB",
+  "address": "https://nocodb.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "baserow",
+  "name": "Baserow",
+  "address": "https://baserow.io",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "odoo",
+  "name": "Odoo",
+  "address": "https://www.odoo.com",
+  "group": "Data tools, automation and applications"
+ },
+ {
+  "id": "moodle",
+  "name": "Moodle",
+  "address": "https://moodle.org",
+  "group": "Data tools, automation and applications"
+ }
+]

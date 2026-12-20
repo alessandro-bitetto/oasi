@@ -1,0 +1,467 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Apache CouchDB",
+  "summary": "A database of JSON documents. Each database has its own list of members and of admins.",
+  "documentation": "https://docs.couchdb.org/en/stable/api/index.html",
+  "permissions": [
+    {
+      "id": "database.member",
+      "description": "Read every document of one database, design documents and attachments included, and create, change and delete its ordinary documents. CouchDB has no read-only access: whoever can read a database can also write to it. Also shows who the members and admins of the database are. Does not allow changing design documents (views, indexes, validation), changing who can use the database, compacting it or deleting it.",
+      "parameters": {
+        "database": {
+          "description": "Name of an existing database, for example reports",
+          "pattern": "[a-z][a-z0-9_$()+/-]*",
+          "max_length": 238,
+          "example": "reports"
+        }
+      },
+      "native": {
+        "list": "members"
+      },
+      "entitlements": [
+        "member:{database}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/{database}"
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "database.admin",
+      "description": "Everything of database.member on one database, and also: create, change and delete its design documents (views, indexes, validation and update functions), compact it, and change its security settings, that is who its members and admins are. Whoever holds this can open the database to other users or to everyone, and can install functions that run on later writes: such changes stay when this access ends. Does not allow deleting the database, creating databases or users, or purging documents.",
+      "parameters": {
+        "database": {
+          "description": "Name of an existing database, for example reports",
+          "pattern": "[a-z][a-z0-9_$()+/-]*",
+          "max_length": 238,
+          "example": "reports"
+        }
+      },
+      "native": {
+        "list": "admins"
+      },
+      "entitlements": [
+        "member:{database}",
+        "admin:{database}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/{database}/_compact",
+          "headers": {
+            "content-type": "text/plain"
+          },
+          "body": "probe"
+        },
+        "safe": true,
+        "note": "CouchDB first checks that the caller is an admin of the database (401 when it is not, 403 when it cannot use the database at all) and only then refuses the call with 415, because the content type is not application/json. No compaction starts.",
+        "allowed": [
+          415
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "server:open-pages",
+      "description": "Like anyone who can reach the server, the user can read the welcome page with the version, /_up, /_uuids and its own name and roles at /_session."
+    }
+  ],
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "CouchDB has no read-only access to a database: a member can read and write. Only a validation function inside the database can refuse writes, and this description installs none.",
+    "CouchDB users have no end date. The access ends when the Authority deletes the user at the deadline: if the Authority is not running then, the user keeps working until it runs again.",
+    "What the user wrote stays after the access ends. With database.admin this includes design documents, whose functions run on later reads and writes, and the security settings of the database: a holder can name other users or open the database to everyone, and nothing of this is undone when the access ends.",
+    "The grant adds the user's name to the security object of the database and removes it at the end. CouchDB keeps no version of that object: a change somebody else makes to it in the instant between the Authority's read and its write is lost. Each of the two writes advances the update sequence of the database and adds a little to its file until the next compaction; no document is touched.",
+    "A database whose security object names no members is public: everybody can read and write it, this user too. database.member on such a database is refused, because naming a member would close it to everyone else. Public databases are reported as access of every grant: declare them in the baseline when you connect the service (member:<database>).",
+    "If the user of a grant has become the only member left of a database when the grant ends, the database is left open to server administrators only (members: role _admin), never public.",
+    "The credential is the name and password of a CouchDB user, sent with every call (HTTP Basic). Over plain http it can be read on the way: put CouchDB behind TLS. The password also opens session cookies at /_session; they stop working when the user is deleted.",
+    "Deleting a user leaves a small deleted-document stub in the _users database, as every deletion in CouchDB does. It holds no password. If _users is replicated to other servers, the user and its deletion travel there too.",
+    "The security object of a database is not replicated: the same database on another server has its own members, which this description does not see.",
+    "Each check reads the list of all databases and the security object of each one, one call per database."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "='Basic ' & $base64encode(grant.name & ':' & secret.password)"
+    },
+    "summary": "HTTP Basic authentication as a CouchDB user made for this grant. Send the header with every call to {connection.origin}, for example GET /<database>/_all_docs.",
+    "ca": "=connection.ca"
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of CouchDB",
+        "example": "https://couchdb.example:6984"
+      },
+      "username": {
+        "description": "Name of a server administrator",
+        "example": "admin"
+      },
+      "password": {
+        "description": "Password of that administrator",
+        "secret": true
+      },
+      "ca": {
+        "description": "Only when the server's certificate is signed by an authority of your own: that authority's certificate, as PEM text",
+        "optional": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "ca": "=connection.ca",
+    "authentication": {
+      "type": "basic",
+      "username": "{connection.username}",
+      "password": "{connection.password}"
+    },
+    "requires": "A server administrator of CouchDB. Nothing smaller can create users and read and change the security object of every database. The calls made: read /_session and /_all_dbs, read and write /<database>/_security, and create, read and delete the documents org.couchdb.user:oasi-... in _users. No document of your databases is read or written.",
+    "check": [
+      {
+        "id": "administrator",
+        "http": {
+          "path": "/_session"
+        },
+        "expect": "=response.status = 200 and '_admin' in response.body.userCtx.roles",
+        "message": "This account is not a server administrator of CouchDB."
+      },
+      {
+        "id": "users_database",
+        "http": {
+          "path": "/_users"
+        },
+        "expect": [
+          200
+        ],
+        "message": "This CouchDB has no _users database: finish its setup first."
+      },
+      {
+        "id": "databases",
+        "http": {
+          "path": "/_all_dbs"
+        },
+        "expect": "=response.status = 200 and $type(response.body) = 'array'",
+        "message": "The list of databases cannot be read."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "plan",
+        "note": "Saved before anything is created, so that revoke knows where to look after a grant that failed half way.",
+        "save": {
+          "databases": "=[$distinct(permissions.parameters.database)]"
+        }
+      },
+      {
+        "id": "password",
+        "generate": {
+          "password": {
+            "bytes": 32
+          }
+        }
+      },
+      {
+        "id": "create_user",
+        "note": "A user with no roles. CouchDB stores the password hashed.",
+        "http": {
+          "method": "PUT",
+          "path": "/_users/org.couchdb.user:{grant.name}",
+          "json": {
+            "name": "{grant.name}",
+            "password": "{secret.password}",
+            "roles": [],
+            "type": "user",
+            "oasi": {
+              "grant": "{grant.id}",
+              "expires": "{grant.expires_iso}"
+            }
+          }
+        },
+        "expect": [
+          201,
+          202
+        ],
+        "message": "CouchDB did not create the user."
+      },
+      {
+        "id": "read_security",
+        "each": "=state.databases",
+        "http": {
+          "path": "/{item}/_security"
+        },
+        "expect": "=response.status = 200 and $type(response.body) = 'object'",
+        "message": "The database {item} does not exist or its security object cannot be read."
+      },
+      {
+        "id": "not_public",
+        "note": "A database with no members is public. Naming a member there would close it to everyone else, so database.member is refused on it. A security object that only has the old 'readers' list counts as having no members: adding 'members' would replace that list.",
+        "expect": {
+          "=": [
+            "$count($filter(state.databases, function($d, $i) {(",
+            "  $sec := $steps.read_security[$i].body;",
+            "  ('members' in $permissions[parameters.database = $d].native.list)",
+            "    and $count($sec.members.names) + $count($sec.members.roles) = 0",
+            ")})) = 0"
+          ]
+        },
+        "message": "A database of this request names no members, so it is public: everybody can read and write it already, and naming a member would close it to everyone else. Give the database its members first."
+      },
+      {
+        "id": "shape",
+        "note": "Which lists of names, and which whole parts, this grant has to create: revoke takes exactly those away again, so that the security object ends as it was.",
+        "save": {
+          "created": {
+            "=": [
+              "[$flatten($map(state.databases, function($d, $i) {(",
+              "  $sec := $steps.read_security[$i].body;",
+              "  $lists := $distinct($permissions[parameters.database = $d].native.list);",
+              "  $lists.(",
+              "    $list := $;",
+              "    $part := $lookup($sec, $list);",
+              "    $exists($part.names) ? () : (($exists($part) ? 'names' : 'part') & ' ' & $list & ' ' & $d)",
+              "  )",
+              ")}))]"
+            ]
+          }
+        }
+      },
+      {
+        "id": "write_security",
+        "note": "Adds the user's name to 'members' or 'admins' and keeps everything else of the object as it is.",
+        "each": "=state.databases",
+        "http": {
+          "method": "PUT",
+          "path": "/{item}/_security",
+          "json": {
+            "=": [
+              "(",
+              "  $sec := $steps.read_security[$index].body;",
+              "  $lists := $permissions[parameters.database = $item].native.list;",
+              "  $add := function($part) { $merge([$part, { 'names': [$distinct($append($part.names, $grant.name))] }]) };",
+              "  $merge([",
+              "    $sec,",
+              "    'members' in $lists ? { 'members': $add($sec.members) },",
+              "    'admins' in $lists ? { 'admins': $add($sec.admins) }",
+              "  ])",
+              ")"
+            ]
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "CouchDB did not accept the new security object of {item}."
+      }
+    ],
+    "observe": [
+      {
+        "id": "session",
+        "note": "With the credential itself: the name and the roles CouchDB gives it, _admin included if somebody made this name a server administrator.",
+        "http": {
+          "path": "/_session",
+          "auth": "credential"
+        },
+        "expect": "=response.status = 200 and response.body.userCtx.name = grant.name",
+        "message": "CouchDB does not accept the user of this grant.",
+        "entitlements": "=[response.body.userCtx.roles.('role:' & $)]"
+      },
+      {
+        "id": "databases",
+        "http": {
+          "path": "/_all_dbs"
+        },
+        "expect": "=response.status = 200 and $type(response.body) = 'array'"
+      },
+      {
+        "id": "security",
+        "note": "Every database, not only those of the grant: member when the name or one of its roles is among the members or the admins, or when the database is public; admin when it is among the admins. A database deleted meanwhile (404) gives nothing.",
+        "each": "=steps.databases.body",
+        "http": {
+          "path": "/{item}/_security"
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "entitlements": {
+          "=": [
+            "(",
+            "  $roles := [$steps.session.body.userCtx.roles];",
+            "  $sec := response.body;",
+            "  $hit := function($part) { ($grant.name in $part.names) or $count($part.roles[$ in $roles]) > 0 };",
+            "  $members := $exists($sec.members) ? $sec.members : $sec.readers;",
+            "  $admin := ('_admin' in $roles) or $hit($sec.admins);",
+            "  $open := $count($members.names) + $count($members.roles) = 0;",
+            "  $member := $admin or $open or $hit($members);",
+            "  response.status = 200 ? [$member ? 'member:' & $item, $admin ? 'admin:' & $item] : []",
+            ")"
+          ]
+        }
+      }
+    ],
+    "revoke": [
+      {
+        "id": "current_security",
+        "if": "=$exists(state.databases)",
+        "each": "=state.databases",
+        "http": {
+          "path": "/{item}/_security"
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "remove_name",
+        "note": "Only for the databases that still name the user. Takes the name out of both lists, removes a list or a part that the grant created and that is empty again, and never leaves a database without members.",
+        "if": "=$exists(state.databases)",
+        "each": {
+          "=": [
+            "[$map(state.databases, function($d, $i) {",
+            "  { 'database': $d, 'status': $steps.current_security[$i].status, 'security': $steps.current_security[$i].body }",
+            "})[status = 200 and ($grant.name in security.members.names or $grant.name in security.admins.names)]]"
+          ]
+        },
+        "http": {
+          "method": "PUT",
+          "path": "/{item.database}/_security",
+          "json": {
+            "=": [
+              "(",
+              "  $sec := $item.security;",
+              "  $db := $item.database;",
+              "  $strip := function($list) {(",
+              "    $part := $lookup($sec, $list);",
+              "    $names := [$part.names[$ != $grant.name]];",
+              "    $made := function($what) { ($what & ' ' & $list & ' ' & $db) in $state.created };",
+              "    $drop := $count($names) = 0 and ($made('names') or $made('part'));",
+              "    $kept := $drop ? $merge([{}, $sift($part, function($v, $k) { $k != 'names' })]) : $merge([$part, { 'names': $names }]);",
+              "    $safe := ($list = 'members' and $count($kept.names) + $count($kept.roles) = 0) ? $merge([$kept, { 'roles': ['_admin'] }]) : $kept;",
+              "    $not($exists($part)) ? { 'gone': true }",
+              "      : ($grant.name in $part.names) ? { 'gone': $made('part') and $count($keys($safe)) = 0, 'value': $safe }",
+              "      : { 'gone': false, 'value': $part }",
+              "  )};",
+              "  $m := $strip('members');",
+              "  $a := $strip('admins');",
+              "  $merge([",
+              "    $sift($sec, function($v, $k) { ($k != 'members' or $not($m.gone)) and ($k != 'admins' or $not($a.gone)) }),",
+              "    $m.gone ? {} : { 'members': $m.value },",
+              "    $a.gone ? {} : { 'admins': $a.value }",
+              "  ])",
+              ")"
+            ]
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "CouchDB did not accept the security object of {item.database} without the user."
+      },
+      {
+        "id": "find_user",
+        "http": {
+          "path": "/_users/org.couchdb.user:{grant.name}"
+        },
+        "expect": [
+          200,
+          404
+        ]
+      },
+      {
+        "id": "delete_user",
+        "if": "=steps.find_user.status = 200",
+        "http": {
+          "method": "DELETE",
+          "path": "/_users/org.couchdb.user:{grant.name}",
+          "query": {
+            "rev": "{steps.find_user.body._rev}"
+          }
+        },
+        "expect": [
+          200,
+          202,
+          404
+        ],
+        "retry": {
+          "attempts": 3,
+          "seconds": 1,
+          "from": "find_user"
+        },
+        "message": "CouchDB did not delete the user."
+      },
+      {
+        "id": "password_refused",
+        "note": "Proves the removal: the name and password are no longer accepted. 403 is CouchDB's lock after repeated wrong passwords.",
+        "if": "=$exists(secret.password)",
+        "http": {
+          "path": "/_session",
+          "auth": "credential"
+        },
+        "expect": [
+          401,
+          403
+        ],
+        "retry": {
+          "attempts": 5,
+          "seconds": 1
+        },
+        "message": "CouchDB still accepts the password of the deleted user."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Fable",
+    "documents": [
+      "https://docs.couchdb.org/en/stable/intro/security.html",
+      "https://docs.couchdb.org/en/stable/api/database/security.html",
+      "https://docs.couchdb.org/en/stable/api/server/authn.html",
+      "https://docs.couchdb.org/en/stable/api/server/common.html",
+      "https://docs.couchdb.org/en/stable/api/database/common.html",
+      "https://docs.couchdb.org/en/stable/api/database/compact.html",
+      "https://docs.couchdb.org/en/stable/api/database/misc.html",
+      "https://docs.couchdb.org/en/stable/config/auth.html"
+    ],
+    "tried": {
+      "against": "CouchDB 3.5.4",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "not_tried": [
+      "connection.ca and credential.ca: the instance had no TLS",
+      "a request that names more than one database: the acceptance test gives every permission the same database",
+      "database.admin on a public database, and the refusal of database.member on one: the instance had no public database",
+      "the end of a grant whose user is the only member left",
+      "databases with a '/' in the name",
+      "security objects with the old 'readers' list",
+      "a cluster of several nodes"
+    ],
+    "tried_offline": "The expressions that build and undo the security object were also run on sample objects, outside the service, for the cases above."
+  }
+}

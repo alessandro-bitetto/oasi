@@ -1,0 +1,58 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "rehearsal",
+  "note": "What the Notes service answers to the calls of notes.json, as its documentation says. Nothing here was sent to a service.",
+  "connection": { "origin": "https://notes.example", "admin_token": "example-admin-token-0001" },
+  "always": [
+    { "when": { "path": "/admin/keys" }, "answer": { "body": { "keys": [] } }, "note": "connection.check" }
+  ],
+  "scenarios": [
+    {
+      "name": "read one notebook",
+      "request": { "permissions": [{ "id": "notes.read", "parameters": { "notebook": "ops" } }], "ttl": 3600 },
+      "granted": [
+        {
+          "when": { "method": "POST", "path": "/admin/keys", "json": { "scopes": ["notes:read:ops"] } },
+          "answer": { "status": 201, "body": { "id": "key_1", "secret": "example-key-secret-0001", "scopes": "=call.json.scopes", "expires_at": "=call.json.expires_at" } },
+          "note": "The service answers with the scopes it was sent."
+        },
+        { "when": { "path": "/admin/keys/key_1" }, "answer": { "body": { "id": "key_1", "scopes": ["notes:read:ops"] } } },
+        { "when": { "path": "/notebooks/ops/notes" }, "answer": { "body": { "notes": [] } }, "note": "The probe of notes.read: allowed." },
+        { "when": { "method": "POST", "path": "/notebooks/ops/notes", "query": { "dry_run": "1" } }, "answer": { "status": 403 }, "note": "The probe of notes.write: refused, it was not asked." }
+      ],
+      "removing": [
+        { "when": { "method": "DELETE", "path": "/admin/keys/key_1" }, "answer": { "status": 204 } }
+      ],
+      "removed": [
+        { "when": { "method": "DELETE", "path": "/admin/keys/key_1" }, "answer": { "status": 404 } },
+        { "when": { "path": "/admin/keys/key_1" }, "answer": { "status": 404 } },
+        { "when": { "path": "/notebooks/ops/notes" }, "answer": { "status": 401 } },
+        { "when": { "method": "POST", "path": "/notebooks/ops/notes" }, "answer": { "status": 401 } }
+      ]
+    },
+    {
+      "name": "read and write one notebook",
+      "request": {
+        "permissions": [
+          { "id": "notes.read", "parameters": { "notebook": "ops" } },
+          { "id": "notes.write", "parameters": { "notebook": "ops" } }
+        ]
+      },
+      "granted": [
+        { "when": { "method": "POST", "path": "/admin/keys" }, "answer": { "status": 201, "body": { "id": "key_2", "secret": "example-key-secret-0002", "scopes": "=call.json.scopes" } } },
+        { "when": { "path": "/admin/keys/key_2" }, "answer": { "body": { "id": "key_2", "scopes": ["notes:read:ops", "notes:write:ops"] } } },
+        { "when": { "path": "/notebooks/ops/notes" }, "answer": { "body": { "notes": [] } } },
+        { "when": { "method": "POST", "path": "/notebooks/ops/notes", "query": { "dry_run": "1" } }, "answer": { "status": 204 } }
+      ],
+      "removing": [
+        { "when": { "method": "DELETE", "path": "/admin/keys/key_2" }, "answer": { "status": 204 } }
+      ],
+      "removed": [
+        { "when": { "method": "DELETE", "path": "/admin/keys/key_2" }, "answer": { "status": 404 } },
+        { "when": { "path": "/admin/keys/key_2" }, "answer": { "status": 404 } },
+        { "when": { "path": "/notebooks/ops/notes" }, "answer": { "status": 401 } },
+        { "when": { "method": "POST", "path": "/notebooks/ops/notes" }, "answer": { "status": 401 } }
+      ]
+    }
+  ]
+}

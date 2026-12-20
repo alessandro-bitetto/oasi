@@ -1,0 +1,44 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "https://notes.example",
+  "name": "Notes",
+  "summary": "Notebooks, notes and scoped API keys.",
+  "authority": "https://notes.example/oasi",
+  "documentation": "https://notes.example/docs/api",
+  "permissions": [
+    {
+      "id": "notes.read",
+      "description": "Read every note of one notebook.",
+      "parameters": {
+        "notebook": {
+          "description": "Notebook id, for example ops",
+          "pattern": "[a-z0-9-]{1,40}"
+        }
+      }
+    },
+    {
+      "id": "notes.write",
+      "description": "Add notes to one notebook. Does not allow reading it.",
+      "parameters": {
+        "notebook": {
+          "description": "Notebook id, for example ops",
+          "pattern": "[a-z0-9-]{1,40}"
+        }
+      }
+    }
+  ],
+  "limits": {
+    "max_ttl": 86400
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service"
+  },
+  "credential": {
+    "type": "http",
+    "origins": [
+      "https://notes.example"
+    ]
+  }
+}

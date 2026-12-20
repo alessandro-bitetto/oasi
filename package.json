@@ -1,0 +1,57 @@
+{
+  "name": "oasi",
+  "version": "0.0.1-draft",
+  "description": "Open Agent-Service Integration lets agents request scoped access and inspect how a grant was checked.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "oasi": "bin/oasi.js"
+  },
+  "exports": {
+    ".": "./src/index.js",
+    "./jose": "./src/jose.js",
+    "./client": "./src/client.js",
+    "./authority": "./src/authority.js",
+    "./description": "./src/description/index.js",
+    "./node": "./src/node/index.js",
+    "./mcp": "./src/node/mcp.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "spec",
+    "examples",
+    "LICENSE",
+    "LICENSE-CC-BY-4.0"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jsonata": "^2.3.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alessandro-bitetto/oasi.git"
+  },
+  "homepage": "https://oasi.dev",
+  "optionalDependencies": {
+    "cassandra-driver": "^4.10.0",
+    "mongodb": "^7.10.1",
+    "mssql": "^12.8.9",
+    "mysql2": "^3.27.0",
+    "postgres": "^3.4.11"
+  },
+  "keywords": [
+    "oasi",
+    "agents",
+    "authorization",
+    "credentials",
+    "least-privilege",
+    "mcp",
+    "protocol"
+  ]
+}

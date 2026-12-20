@@ -1,0 +1,321 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "ClickHouse",
+  "summary": "A ClickHouse server reached over its HTTP interface: read or add rows of one table, as a temporary ClickHouse user.",
+  "documentation": "https://clickhouse.com/docs/interfaces/http",
+  "permissions": [
+    {
+      "id": "table.read",
+      "description": "Read every row and column of one table (SELECT). Does not allow adding, changing or deleting rows, nor reading other tables.",
+      "parameters": {
+        "database": {
+          "description": "Database name, for example shop. Letters, digits, underscore and hyphen; the server's own system and information_schema databases cannot be named.",
+          "pattern": "(?!(?:system|information_schema|INFORMATION_SCHEMA)$)[A-Za-z0-9_][A-Za-z0-9_-]{0,63}",
+          "example": "shop"
+        },
+        "table": {
+          "description": "Table name, for example orders. Letters, digits, underscore and hyphen.",
+          "pattern": "[A-Za-z0-9_][A-Za-z0-9_-]{0,63}",
+          "example": "orders"
+        }
+      },
+      "native": {
+        "privilege": "SELECT"
+      },
+      "entitlements": [
+        "SELECT ON {database}.{table}"
+      ],
+      "probe": {
+        "http": {
+          "method": "GET",
+          "path": "/",
+          "query": {
+            "query": "SELECT * FROM {{db:Identifier}}.{{tbl:Identifier}} LIMIT 0",
+            "param_db": "{database}",
+            "param_tbl": "{table}"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": "=response.status = 403 and response.headers.`x-clickhouse-exception-code` in ['497', '516']"
+      }
+    },
+    {
+      "id": "table.insert",
+      "description": "Add rows to one table (INSERT). Does not allow reading it, changing or deleting rows, nor touching other tables.",
+      "parameters": {
+        "database": {
+          "description": "Database name, for example shop. Letters, digits, underscore and hyphen; the server's own system and information_schema databases cannot be named.",
+          "pattern": "(?!(?:system|information_schema|INFORMATION_SCHEMA)$)[A-Za-z0-9_][A-Za-z0-9_-]{0,63}",
+          "example": "shop"
+        },
+        "table": {
+          "description": "Table name, for example orders. Letters, digits, underscore and hyphen.",
+          "pattern": "[A-Za-z0-9_][A-Za-z0-9_-]{0,63}",
+          "example": "orders"
+        }
+      },
+      "native": {
+        "privilege": "INSERT"
+      },
+      "entitlements": [
+        "INSERT ON {database}.{table}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "query": {
+            "query": "INSERT INTO {{db:Identifier}}.{{tbl:Identifier}} FORMAT JSONEachRow",
+            "param_db": "{database}",
+            "param_tbl": "{table}",
+            "async_insert": "0",
+            "input_format_allow_errors_num": "0",
+            "input_format_allow_errors_ratio": "0"
+          },
+          "body": "oasi probe: this is not a JSON row"
+        },
+        "safe": true,
+        "note": "ClickHouse checks the INSERT right before it reads the data. The body is not a JSON row, so the insert fails with CANNOT_PARSE_INPUT_ASSERTION_FAILED (400, code 27) and writes nothing; async_insert=0 and zero allowed input errors make sure no row is buffered or skipped into a write. Without the right the answer is ACCESS_DENIED (403, code 497).",
+        "allowed": "=response.status = 400 and response.headers.`x-clickhouse-exception-code` = '27'",
+        "refused": "=response.status = 403 and response.headers.`x-clickhouse-exception-code` in ['497', '516']"
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "IMPLICIT SELECT ON system catalog",
+      "description": "Every ClickHouse user can read, without any grant, the server's catalog tables (system.one, system.databases, system.tables, system.columns, system.functions, system.settings, system.formats, system.table_engines, system.time_zones and similar), its own entries of system.user_query_log, and table functions that read nothing stored, such as numbers(). The catalog tables show only the databases and tables the user holds a right on."
+    },
+    {
+      "entitlement": "IMPLICIT SHOW ON granted tables",
+      "description": "A user that holds a right on a table can see that table's name and columns and the name of its database (SHOW TABLES, SHOW COLUMNS, SHOW DATABASES)."
+    },
+    {
+      "entitlement": "IMPLICIT SETTINGS",
+      "description": "A user can change the settings of its own queries (memory, threads, time limits) within the constraints of the server's default settings profile."
+    }
+  ],
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "The temporary user is a full ClickHouse user: the credential also works on the server's other interfaces (native TCP, MySQL and PostgreSQL protocols) where they are open, not only over HTTP. Over HTTP every request is authenticated again; on the native protocol a connection opened before the end may keep running queries after it.",
+    "The end of the grant is the user's VALID UNTIL, checked by the server's clock at every login. A query already running at the end, or at removal, runs to its end.",
+    "No quota or settings profile is attached: a reader can run heavy queries on the table, limited only by the server's default profile.",
+    "Read gives the rows the table's row policies let every user see, and the whole table where there are none. Columns are not masked unless the owner set masking policies.",
+    "Inserting into a table also feeds every materialized view attached to it, with the view's own rights.",
+    "The password travels in the X-ClickHouse-Key header at every request: on an http:// origin it crosses the network in clear text. The server stores only a salted SHA-256 hash of it, and its query log does not show it.",
+    "Observation reads the user's explicit grants (system.grants) and the roles granted to it (system.role_grants). The rights every user has implicitly are listed in the baseline and are not reported by the server."
+  ],
+  "credential": {
+    "type": "http",
+    "summary": "A temporary ClickHouse user for the HTTP interface at {connection.origin}. Send SQL as GET /?query=... to read, and as POST to insert, with data in the body after INSERT INTO db.table FORMAT ... in the query. The user name and password are in the X-ClickHouse-User and X-ClickHouse-Key headers.",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "x-clickhouse-user": "{state.user}",
+      "x-clickhouse-key": "{secret.password}"
+    },
+    "ca": "=connection.ca"
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the ClickHouse HTTP interface",
+        "example": "https://clickhouse.example:8443"
+      },
+      "username": {
+        "description": "A ClickHouse user that manages users and grants with SQL",
+        "example": "oasi_admin"
+      },
+      "password": {
+        "description": "That user's password",
+        "secret": true
+      },
+      "ca": {
+        "description": "The certificate authority of the server, as PEM, when it is not publicly trusted",
+        "optional": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "ca": "=connection.ca",
+    "authentication": {
+      "type": "basic",
+      "username": "{connection.username}",
+      "password": "{connection.password}"
+    },
+    "requires": "A ClickHouse user with SQL access management (access_management) that holds CREATE USER and DROP USER, holds SELECT and INSERT WITH GRANT OPTION on the tables that may be handed out, and can read system.users, system.grants, system.role_grants and system.tables (SHOW USERS, SHOW ROLES, SHOW TABLES). Only the HTTP interface is used. Nothing else is called.",
+    "check": [
+      {
+        "id": "read_access_tables",
+        "http": {
+          "method": "GET",
+          "path": "/",
+          "query": {
+            "query": "SELECT (SELECT count() FROM system.users) AS users, (SELECT count() FROM system.grants) AS grants, (SELECT count() FROM system.role_grants) AS role_grants",
+            "default_format": "JSON"
+          }
+        },
+        "expect": "=response.status = 200 and $count(response.body.data) = 1",
+        "message": "The connecting user cannot read system.users, system.grants and system.role_grants."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "name",
+        "note": "Saved before anything is created, so that revoke finds the user even when a later step fails half way.",
+        "save": {
+          "user": "{grant.name}"
+        }
+      },
+      {
+        "id": "tables_exist",
+        "each": "=permissions",
+        "http": {
+          "method": "GET",
+          "path": "/",
+          "query": {
+            "query": "SELECT count() AS n FROM system.tables WHERE database = {{db:String}} AND name = {{tbl:String}}",
+            "param_db": "{item.parameters.database}",
+            "param_tbl": "{item.parameters.table}",
+            "default_format": "JSON"
+          }
+        },
+        "expect": "=response.status = 200 and $number(response.body.data[0].n) = 1",
+        "message": "There is no table {item.parameters.database}.{item.parameters.table} that the connecting user can see."
+      },
+      {
+        "id": "password",
+        "generate": {
+          "password": {
+            "bytes": 24
+          },
+          "salt": {
+            "bytes": 16,
+            "format": "hex"
+          }
+        }
+      },
+      {
+        "id": "hash",
+        "note": "The service is given a salted SHA-256 hash, never the password itself.",
+        "secret": {
+          "hash": "=$sha256(secret.password & secret.salt)"
+        }
+      },
+      {
+        "id": "create_user",
+        "note": "Every value goes as a ClickHouse query parameter, bound by the server, never into the statement text.",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "query": {
+            "param_u": "{state.user}",
+            "param_h": "{secret.hash}",
+            "param_s": "{secret.salt}",
+            "param_v": "{grant.expires_iso}"
+          },
+          "body": "CREATE USER {{u:Identifier}} VALID UNTIL {{v:String}} IDENTIFIED WITH sha256_hash BY {{h:String}} SALT {{s:String}} HOST ANY DEFAULT ROLE NONE GRANTEES NONE"
+        },
+        "expect": [
+          200
+        ],
+        "message": "ClickHouse did not create the user."
+      },
+      {
+        "id": "grant_rights",
+        "note": "ClickHouse does not accept query parameters in GRANT. The database and table names enter the text only after they matched their pattern (letters, digits, underscore, hyphen), inside backquotes, so they cannot hold a quote, backquote, backslash, space or semicolon. The privilege comes from the description, the user name from the Authority.",
+        "each": "=permissions",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "body": "GRANT {item.native.privilege|keyword} ON {item.parameters.database|ident}.{item.parameters.table|ident} TO {state.user|ident}"
+        },
+        "expect": [
+          200
+        ],
+        "message": "ClickHouse did not grant {item.id} on {item.parameters.database}.{item.parameters.table}."
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_grants",
+        "http": {
+          "method": "GET",
+          "path": "/",
+          "query": {
+            "query": "SELECT concat(if(is_partial_revoke = 1, 'REVOKE ', ''), toString(access_type), if(column IS NULL, '', concat('(', column, ')')), ' ON ', if(access_object != '', access_object, concat(ifNull(database, '*'), if(is_wildcard = 1 AND table IS NULL, '*', ''), '.', ifNull(table, '*'), if(is_wildcard = 1 AND table IS NOT NULL, '*', ''))), if(grant_option = 1, ' WITH GRANT OPTION', '')) AS entitlement FROM system.grants WHERE user_name = {{u:String}} UNION ALL SELECT concat('ROLE ', granted_role_name, if(with_admin_option = 1, ' WITH ADMIN OPTION', '')) AS entitlement FROM system.role_grants WHERE user_name = {{u:String}}",
+            "param_u": "{state.user}",
+            "default_format": "JSON"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=[response.body.data.entitlement]"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "drop_user",
+        "if": "=$exists(state.user)",
+        "note": "ClickHouse does not accept query parameters in DROP USER. The name is grant.name, made by the Authority: oasi- and 12 hexadecimal digits.",
+        "http": {
+          "method": "POST",
+          "path": "/",
+          "body": "DROP USER IF EXISTS {state.user|ident}"
+        },
+        "expect": [
+          200
+        ],
+        "message": "ClickHouse did not drop the user {state.user}."
+      },
+      {
+        "id": "confirm_gone",
+        "if": "=$exists(state.user)",
+        "http": {
+          "method": "GET",
+          "path": "/",
+          "query": {
+            "query": "SELECT count() AS n FROM system.users WHERE name = {{u:String}}",
+            "param_u": "{state.user}",
+            "default_format": "JSON"
+          }
+        },
+        "expect": "=response.status = 200 and $number(response.body.data[0].n) = 0",
+        "message": "The user {state.user} is still there after DROP USER."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://clickhouse.com/docs/interfaces/http",
+      "https://clickhouse.com/docs/sql-reference/statements/create/user",
+      "https://clickhouse.com/docs/sql-reference/statements/grant",
+      "https://clickhouse.com/docs/operations/system-tables/grants",
+      "https://clickhouse.com/docs/operations/access-rights"
+    ],
+    "tried": {
+      "against": "ClickHouse 26.8",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "Names written into SQL sent over HTTP go through the ident filter. The agent had written the quotes by hand around values limited by a pattern, which the static check now refuses in a text body."
+    ]
+  }
+}

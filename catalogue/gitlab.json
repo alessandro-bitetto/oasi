@@ -1,0 +1,359 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "GitLab",
+  "summary": "Git repositories, issues, merge requests and CI, on GitLab.com or a self-managed instance, through project access tokens.",
+  "documentation": "https://docs.gitlab.com/api/project_access_tokens/",
+  "permissions": [
+    {
+      "id": "repository.read",
+      "description": "Clone and pull the Git repository of one project over HTTPS. Does not allow the REST or GraphQL API, except the repository files API.",
+      "parameters": {
+        "project": {
+          "description": "Full path of the project, for example my-group/my-project",
+          "pattern": "[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*){1,20}",
+          "example": "my-group/my-project"
+        }
+      },
+      "native": {
+        "scopes": [
+          "read_repository"
+        ],
+        "access_level": 20
+      },
+      "entitlements": [
+        "{project}:repository:read",
+        "{project}:role:reporter"
+      ],
+      "probe": {
+        "http": {
+          "path": "/{project|path}.git/info/refs",
+          "query": {
+            "service": "git-upload-pack"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "repository.write",
+      "description": "Clone, pull and push the Git repository of one project over HTTPS, with the Developer role: push to branches that are not protected, create branches and tags that are not protected. Includes repository.read. Does not allow the API.",
+      "parameters": {
+        "project": {
+          "description": "Full path of the project, for example my-group/my-project",
+          "pattern": "[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*){1,20}",
+          "example": "my-group/my-project"
+        }
+      },
+      "native": {
+        "scopes": [
+          "read_repository",
+          "write_repository"
+        ],
+        "access_level": 30
+      },
+      "entitlements": [
+        "{project}:repository:read",
+        "{project}:repository:write",
+        "{project}:role:reporter",
+        "{project}:role:developer"
+      ],
+      "probe": {
+        "http": {
+          "path": "/{project|path}.git/info/refs",
+          "query": {
+            "service": "git-receive-pack"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "api.read",
+      "description": "Read one project through the REST and GraphQL API with the Reporter role: code, issues, merge requests, pipelines, job logs, wiki, packages. Does not allow cloning with Git.",
+      "parameters": {
+        "project": {
+          "description": "Full path of the project, for example my-group/my-project",
+          "pattern": "[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*){1,20}",
+          "example": "my-group/my-project"
+        }
+      },
+      "native": {
+        "scopes": [
+          "read_api"
+        ],
+        "access_level": 20
+      },
+      "entitlements": [
+        "{project}:api:read",
+        "{project}:role:reporter"
+      ],
+      "probe": {
+        "http": {
+          "path": "/api/v4/projects/{project}"
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "api.write",
+      "description": "Everything the Developer role can do in one project through the REST and GraphQL API: create commits and branches through the API, open and merge merge requests where allowed, create and edit issues, run and cancel pipelines. Includes api.read. GitLab cannot narrow this to one kind of object. Does not allow cloning with Git.",
+      "parameters": {
+        "project": {
+          "description": "Full path of the project, for example my-group/my-project",
+          "pattern": "[A-Za-z0-9_][A-Za-z0-9_.-]*(/[A-Za-z0-9_][A-Za-z0-9_.-]*){1,20}",
+          "example": "my-group/my-project"
+        }
+      },
+      "native": {
+        "scopes": [
+          "api"
+        ],
+        "access_level": 30
+      },
+      "entitlements": [
+        "{project}:api:read",
+        "{project}:api:write",
+        "{project}:role:reporter",
+        "{project}:role:developer"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/api/v4/projects/{project}/repository/branches",
+          "query": {
+            "branch": "oasi-probe",
+            "ref": "0000000000000000000000000000000000000000"
+          }
+        },
+        "safe": true,
+        "note": "The ref is the null object id, which never exists: GitLab checks the api scope and the push right, then refuses to create the branch with 400. Nothing is created.",
+        "allowed": [
+          400
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.project)) = 1",
+      "message": "A GitLab project access token belongs to one project: ask once for each project."
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "instance:read:internal-and-public-projects",
+      "description": "A project access token acts as an internal user of the instance: it can read every project whose visibility is Internal or Public, with whatever its scopes allow there. Observation cannot see this."
+    }
+  ],
+  "limits": {
+    "max_ttl": 31363200
+  },
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "GitLab ends a project access token only at midnight UTC of a date, so the token's own end date is set to the day after the deadline: if the Authority could not revoke at the deadline, the token would keep working for up to two more days.",
+    "The token is held by a bot user that is a member of the project with the role named in the permission. GitLab deletes that bot user 30 days after the token is revoked; its contributions then move to the ghost user.",
+    "The api scope gives everything the role can do through the API in the project; GitLab has no finer scope for issues or merge requests alone.",
+    "Protected branches and protected tags keep their own rules: the Developer role pushes only where they allow it.",
+    "Maintainers and Owners of the project see the token in the project's settings and can rotate or revoke it. A rotated token is reported as a changed grant and the grant ends.",
+    "On GitLab.com project access tokens require the Premium or Ultimate tier.",
+    "The connecting personal access token has the api scope: it can do everything its user can do. Use a dedicated user or service account that is a member of the offered projects only."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "private-token": "{secret.token}",
+      "authorization": "='Basic ' & $base64encode('oasi:' & secret.token)"
+    },
+    "summary": "The private-token header authenticates REST and GraphQL calls under /api; the Basic authorization header authenticates Git over HTTPS (https://<instance>/<project>.git)."
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the GitLab instance, with its relative path if it has one",
+        "default": "https://gitlab.com",
+        "example": "https://gitlab.com"
+      },
+      "admin_token": {
+        "description": "Personal access token, scope api, of a user with the Maintainer role in the projects to offer",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "private-token": "{connection.admin_token}"
+      }
+    },
+    "requires": "A personal access token with the api scope (GitLab accepts only a personal access token for creating project access tokens), belonging to a dedicated user or service account that has the Maintainer role in exactly the projects you want to offer and in nothing else. The Maintainer role is needed because the tokens it creates have at most the Developer role, and a user cannot create a token above its own role. Calls made: create, read and revoke project access tokens, read project members, read its own token.",
+    "check": [
+      {
+        "id": "own_token",
+        "http": {
+          "path": "/api/v4/personal_access_tokens/self"
+        },
+        "expect": "=response.status = 200 and response.body.active = true and 'api' in response.body.scopes",
+        "message": "The connecting token is not an active personal access token with the api scope."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "remember_project",
+        "save": {
+          "project": "=permissions[0].parameters.project"
+        }
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/api/v4/projects/{state.project}/access_tokens",
+          "json": {
+            "name": "{grant.name}",
+            "description": "=$substring('OASI grant for ' & request.subject & ': ' & request.purpose, 0, 255)",
+            "scopes": "=[$distinct(permissions.native.scopes)]",
+            "access_level": "=$max(permissions.native.access_level)",
+            "expires_at": "=$fromMillis((grant.expires + 86400) * 1000, '[Y0001]-[M01]-[D01]')"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "GitLab did not create the project access token for {state.project}.",
+        "save": {
+          "token_id": "=response.body.id",
+          "user_id": "=response.body.user_id"
+        },
+        "secret": {
+          "token": "=response.body.token"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_token",
+        "http": {
+          "path": "/api/v4/projects/{state.project}/access_tokens/{state.token_id}"
+        },
+        "expect": "=response.status = 200 and response.body.active = true and response.body.revoked = false",
+        "message": "The project access token is no longer active.",
+        "entitlements": {
+          "=": [
+            "(",
+            "  $p := state.project;",
+            "  [response.body.scopes.(",
+            "    $ = 'api' ? [$p & ':api:read', $p & ':api:write'] :",
+            "    $ = 'read_api' ? [$p & ':api:read'] :",
+            "    $ = 'read_repository' ? [$p & ':repository:read'] :",
+            "    $ = 'write_repository' ? [$p & ':repository:read', $p & ':repository:write'] :",
+            "    [$p & ':scope:' & $]",
+            "  )]",
+            ")"
+          ]
+        }
+      },
+      {
+        "id": "read_membership",
+        "http": {
+          "path": "/api/v4/projects/{state.project}/members/{state.user_id}"
+        },
+        "expect": [
+          200
+        ],
+        "message": "The bot user of the token is no longer a member of the project.",
+        "entitlements": {
+          "=": [
+            "(",
+            "  $p := state.project;",
+            "  $l := response.body.access_level;",
+            "  [",
+            "    $l >= 20 ? $p & ':role:reporter',",
+            "    $l >= 30 ? $p & ':role:developer',",
+            "    $l >= 40 ? $p & ':role:maintainer',",
+            "    $l >= 50 ? $p & ':role:owner',",
+            "    $not($l in [20, 30, 40, 50]) ? $p & ':access_level:' & $string($l),",
+            "    $exists(response.body.member_role) and response.body.member_role != null ? $p & ':custom_role:' & $string(response.body.member_role.id)",
+            "  ]",
+            ")"
+          ]
+        }
+      }
+    ],
+    "revoke": [
+      {
+        "id": "revoke_token",
+        "if": "=$exists(state.token_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/v4/projects/{state.project}/access_tokens/{state.token_id}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "message": "GitLab did not revoke the project access token."
+      },
+      {
+        "id": "confirm_revoked",
+        "if": "=$exists(state.token_id)",
+        "http": {
+          "path": "/api/v4/projects/{state.project}/access_tokens/{state.token_id}"
+        },
+        "expect": "=response.status = 404 or (response.status = 200 and (response.body.revoked = true or response.body.active = false))",
+        "retry": {
+          "attempts": 5,
+          "seconds": 2
+        },
+        "message": "GitLab still reports the project access token as active."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://docs.gitlab.com/api/project_access_tokens/",
+      "https://docs.gitlab.com/user/project/settings/project_access_tokens/",
+      "https://docs.gitlab.com/security/tokens/access_token_scopes/"
+    ]
+  }
+}

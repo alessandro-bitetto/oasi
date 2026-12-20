@@ -1,0 +1,359 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Qdrant",
+  "summary": "Vector database: collections of points (vectors with payloads), with access tokens per collection.",
+  "documentation": "https://qdrant.tech/documentation/guides/security/",
+  "permissions": [
+    {
+      "id": "collection.read",
+      "description": "Read one collection: search, query, recommend, discover, scroll, count and fetch its points, read its settings, and list and download its snapshots (a snapshot is a full copy of the collection's data). Changes nothing.",
+      "parameters": {
+        "collection": {
+          "description": "Name of the collection, for example products. Names that start with oasi- are reserved for the access tokens' revocation points.",
+          "pattern": "(?!oasi-)[A-Za-z0-9_-][A-Za-z0-9_.-]{0,254}",
+          "max_length": 255,
+          "example": "products"
+        }
+      },
+      "native": {
+        "access": "r"
+      },
+      "entitlements": [
+        "collection:read:{collection}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/collections/{collection}"
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "collection.write",
+      "description": "Read and change one collection: everything collection.read allows, plus adding, changing and deleting its points, vectors and payloads, creating and deleting its payload indexes, and creating and deleting its snapshots. Does not allow creating, deleting or reconfiguring the collection itself.",
+      "parameters": {
+        "collection": {
+          "description": "Name of the collection, for example products. Names that start with oasi- are reserved for the access tokens' revocation points.",
+          "pattern": "(?!oasi-)[A-Za-z0-9_-][A-Za-z0-9_.-]{0,254}",
+          "max_length": 255,
+          "example": "products"
+        }
+      },
+      "native": {
+        "access": "rw"
+      },
+      "entitlements": [
+        "collection:read:{collection}",
+        "collection:write:{collection}"
+      ],
+      "probe": {
+        "http": {
+          "method": "PUT",
+          "path": "/collections/{collection}/points",
+          "query": {
+            "wait": "true"
+          },
+          "json": {
+            "points": [
+              {
+                "id": 0,
+                "vector": {
+                  "oasi-probe-no-such-vector": [
+                    0
+                  ]
+                }
+              }
+            ],
+            "shard_key": "oasi-probe-no-such-shard"
+          }
+        },
+        "safe": true,
+        "note": "An upsert that names a shard key and a vector name that do not exist. Qdrant checks the token's write access to the collection first (403 without it), then refuses the operation with 400 before anything is written.",
+        "allowed": "=response.status = 400 and $contains(response.text, 'oasi-probe-no-such')",
+        "refused": [
+          401,
+          403
+        ]
+      }
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "server:telemetry",
+      "description": "Every token can read the server's telemetry (version, enabled features, host system, and figures about the collections it can access) and the list of issues the server detected (GET /telemetry, GET /issues)."
+    }
+  ],
+  "limits": {
+    "max_ttl": 604800,
+    "min_ttl": 60
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "probes",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "The connection holds the instance's main API key. Qdrant has no narrower account that can sign access tokens: whoever holds the key can do everything on the instance and can make any token.",
+    "Each grant creates a small collection named oasi- followed by 12 hexadecimal digits, holding one point. The token is valid only while that point exists (Qdrant's value_exists claim): deleting the point or the collection ends the token at once. Administrators and global read tokens see these collections; do not change them.",
+    "Qdrant has no call that reports what a token may do. The service is asked whether the token's revocation point exists and which collections the token can see; the read or write level is read from the claims of the token in force, which Qdrant enforces as written, and write access is also confirmed by a probe.",
+    "Access is granted by name. A name that is an alias reaches the collection the alias points to at the time of each call, and follows the alias if an administrator moves it.",
+    "The token also works in an api-key header and on Qdrant's gRPC API (port 6334 by default). Only the REST API is checked.",
+    "Over plain HTTP the token and the main API key travel unencrypted. Use TLS.",
+    "Qdrant accepts a token up to 30 seconds after its exp claim. The token's exp is therefore set 30 seconds before the end of the grant, so that it stops working at the end of the grant by the server's clock.",
+    "Anyone, without a token, can read the server version and health (GET /, /healthz, /livez, /readyz).",
+    "Changing the instance's API key ends every token and stops this connection.",
+    "Qdrant keeps no record of a token: the Authority signs it with the API key. What a grant can do is therefore shown by trying the token, and by the claims of the token itself, not by an answer of Qdrant that lists the access."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.token}"
+    },
+    "summary": "A Qdrant access token (JWT) for the REST API at {connection.origin}. Qdrant also accepts it in an api-key header, and on its gRPC API.",
+    "ca": "=connection.ca"
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the Qdrant REST API",
+        "example": "http://localhost:6333"
+      },
+      "api_key": {
+        "description": "The instance's main API key (service.api_key). JWT access control must be on (service.jwt_rbac).",
+        "secret": true
+      },
+      "ca": {
+        "description": "Certificate authority of the instance as PEM text, when its TLS certificate is signed by an authority of its own",
+        "optional": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "ca": "=connection.ca",
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "api-key": "{connection.api_key}"
+      }
+    },
+    "requires": "The instance's main API key, with JWT access control turned on (service.jwt_rbac: true). Qdrant signs access tokens with this key and has no lesser account that can; the read-only API key cannot. The calls made: list collections; create, read and delete collections named oasi- followed by 12 hexadecimal digits, and the one point inside each.",
+    "check": [
+      {
+        "id": "list_collections",
+        "http": {
+          "path": "/collections"
+        },
+        "message": "Qdrant did not accept the API key."
+      },
+      {
+        "id": "jwt_rbac_on",
+        "http": {
+          "path": "/collections",
+          "auth": {
+            "type": "http",
+            "headers": {
+              "authorization": "='Bearer ' & $jwt({ 'exp': $floor($unix()) + 60, 'access': [] }, connection.api_key, { 'alg': 'HS256' })"
+            }
+          }
+        },
+        "expect": "=response.status = 200 and $count(response.body.result.collections) = 0",
+        "message": "Qdrant did not accept a token signed with this key that gives access to nothing: JWT access control (service.jwt_rbac) must be on, and the key must be the main API key."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_revocation_collection",
+        "http": {
+          "method": "PUT",
+          "path": "/collections/{grant.name}",
+          "json": {
+            "shard_number": 1
+          }
+        },
+        "expect": "=response.status = 200 and response.body.result = true",
+        "message": "Qdrant did not create the collection that holds the token's revocation point.",
+        "save": {
+          "revocation_collection": "{grant.name}"
+        }
+      },
+      {
+        "id": "add_revocation_point",
+        "http": {
+          "method": "PUT",
+          "path": "/collections/{state.revocation_collection}/points",
+          "query": {
+            "wait": "true"
+          },
+          "json": {
+            "points": [
+              {
+                "id": 1,
+                "vector": {},
+                "payload": {
+                  "oasi_grant": "{grant.name}"
+                }
+              }
+            ]
+          }
+        },
+        "expect": "=response.status = 200 and response.body.result.status = 'completed'",
+        "message": "Qdrant did not store the token's revocation point."
+      },
+      {
+        "id": "sign_token",
+        "note": "One access entry per collection, rw when any granted permission on it writes: Qdrant refuses a token that names a collection twice. A token without an access claim would be an administrator's, so the claim is always written.",
+        "secret": {
+          "token": {
+            "=": [
+              "$jwt({",
+              "  'exp': $grant.expires - 30,",
+              "  'access': [$distinct($permissions.parameters.collection).($c := $; {",
+              "    'collection': $c,",
+              "    'access': ('rw' in $permissions[parameters.collection = $c].native.access) ? 'rw' : 'r'",
+              "  })],",
+              "  'value_exists': {",
+              "    'collection': $state.revocation_collection,",
+              "    'matches': [{ 'key': 'oasi_grant', 'value': $grant.name }]",
+              "  }",
+              "}, $connection.api_key, { 'alg': 'HS256' })"
+            ]
+          }
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "revocation_point",
+        "http": {
+          "path": "/collections/{state.revocation_collection}/points/1"
+        },
+        "expect": "=response.status = 200 and response.body.result.payload.oasi_grant = $grant.name",
+        "message": "The token's revocation point is gone, so Qdrant no longer accepts the token."
+      },
+      {
+        "id": "visible_collections",
+        "note": "Qdrant lists to a token only the collections it can access.",
+        "http": {
+          "path": "/collections",
+          "auth": "credential"
+        },
+        "entitlements": "=[response.body.result.collections.('collection:read:' & name)]"
+      },
+      {
+        "id": "token_claims",
+        "note": "Everything the token in force says, mapped to entitlements. Anything this description does not know is reported as it is, so that it shows as excess.",
+        "entitlements": {
+          "=": [
+            "(",
+            "  $c := $jwtClaims($secret.token);",
+            "  $a := $c.access;",
+            "  $all := ['manage:*', 'collection:read:*', 'collection:write:*'];",
+            "  $level := function($l) { $l = 'rw' ? ['read', 'write'] : $l = 'r' ? ['read'] : ['level-' & $string($l)] };",
+            "  $global := $not($exists($a)) ? $all",
+            "    : $type($a) = 'string' ? ($a = 'm' ? $all : $a = 'r' ? ['collection:read:*'] : ['access:' & $a])",
+            "    : [];",
+            "  $each := $type($a) = 'array' ? $a.($e := $; $level($e.access).('collection:' & $ & ':' & $e.collection)) : [];",
+            "  $narrowed := $type($a) = 'array' ? $a.($e := $; $keys($e)[$ != 'collection' and $ != 'access'].('restriction:' & $ & ':' & $e.collection)) : [];",
+            "  $other := $keys($c)[$not($ in ['exp', 'access', 'value_exists'])].('claim:' & $);",
+            "  $ve := $c.value_exists;",
+            "  $revocable := $ve.collection = $state.revocation_collection and $count($ve.matches) = 1",
+            "    and $ve.matches[0].key = 'oasi_grant' and $ve.matches[0].value = $grant.name;",
+            "  $late := $not($exists($c.exp)) ? true : $c.exp + 30 > $grant.expires;",
+            "  $distinct($flatten([$global, $each, $narrowed, $other,",
+            "    $revocable ? [] : ['token:not-revocable'], $late ? ['token:outlives-grant'] : []]))",
+            ")"
+          ]
+        }
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_revocation_point",
+        "if": "=$exists(state.revocation_collection)",
+        "http": {
+          "method": "POST",
+          "path": "/collections/{state.revocation_collection}/points/delete",
+          "query": {
+            "wait": "true"
+          },
+          "json": {
+            "points": [
+              1
+            ]
+          }
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "message": "Qdrant did not delete the token's revocation point."
+      },
+      {
+        "id": "delete_revocation_collection",
+        "if": "=$exists(state.revocation_collection)",
+        "http": {
+          "method": "DELETE",
+          "path": "/collections/{state.revocation_collection}"
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "note": "Qdrant answers 200 with result false for a collection that is already gone.",
+        "message": "Qdrant did not delete the collection of the token's revocation point."
+      },
+      {
+        "id": "confirm_refused",
+        "if": "=$exists(secret.token)",
+        "http": {
+          "path": "/collections",
+          "auth": "credential"
+        },
+        "expect": [
+          401,
+          403
+        ],
+        "retry": {
+          "attempts": 5,
+          "seconds": 1
+        },
+        "message": "Qdrant still accepts the token after its revocation point was deleted."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://qdrant.tech/documentation/guides/security/",
+      "https://api.qdrant.tech/api-reference/collections/create-collection",
+      "https://api.qdrant.tech/api-reference/collections/delete-collection",
+      "https://api.qdrant.tech/api-reference/collections/get-collections",
+      "https://api.qdrant.tech/api-reference/points/upsert-points",
+      "https://api.qdrant.tech/api-reference/points/get-point"
+    ],
+    "tried": {
+      "against": "Qdrant 1.20.4",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "probes"
+    },
+    "edits_after_delivery": [
+      "guarantees.observation changed from \"service\" to \"probes\", with a caveat: the Authority signs the token itself and the service keeps no record of it, which the specification now says is not observation by the service."
+    ]
+  }
+}

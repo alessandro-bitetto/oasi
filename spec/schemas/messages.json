@@ -1,0 +1,729 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oasi.dev/schemas/0.0.1-draft/messages.json",
+  "title": "OASI messages",
+  "description": "The payload of each signed message (spec/oasi.md). Receivers ignore members they do not know, except inside the entries of \"permissions\".",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/status"
+    },
+    {
+      "$ref": "#/$defs/revoke"
+    },
+    {
+      "$ref": "#/$defs/list"
+    },
+    {
+      "$ref": "#/$defs/proposal"
+    },
+    {
+      "$ref": "#/$defs/decision"
+    },
+    {
+      "$ref": "#/$defs/listing"
+    },
+    {
+      "$ref": "#/$defs/receipt"
+    }
+  ],
+  "$defs": {
+    "key": {
+      "type": "object",
+      "required": [
+        "kty",
+        "crv",
+        "x",
+        "y"
+      ],
+      "properties": {
+        "kty": {
+          "const": "EC"
+        },
+        "crv": {
+          "const": "P-256"
+        },
+        "x": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "y": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        }
+      },
+      "not": {
+        "required": [
+          "d"
+        ]
+      }
+    },
+    "permission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "observation",
+        "expiry"
+      ],
+      "properties": {
+        "observation": {
+          "enum": [
+            "service",
+            "probes",
+            "none"
+          ]
+        },
+        "expiry": {
+          "enum": [
+            "service",
+            "authority",
+            "owner"
+          ]
+        },
+        "entitlements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "probes": {
+          "type": "integer"
+        },
+        "checked": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "enum": [
+            "service",
+            "unconfirmed",
+            "expiry"
+          ]
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority",
+        "service",
+        "permissions",
+        "ttl",
+        "purpose",
+        "subject"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "request"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "parameters": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "ttl": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "purpose": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "subject": {
+          "type": "object",
+          "required": [
+            "name",
+            "key"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "key": {
+              "type": "object",
+              "required": [
+                "kty",
+                "crv",
+                "x",
+                "y"
+              ],
+              "properties": {
+                "kty": {
+                  "const": "EC"
+                },
+                "crv": {
+                  "const": "P-256"
+                },
+                "x": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                },
+                "y": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                }
+              },
+              "not": {
+                "required": [
+                  "d"
+                ]
+              }
+            }
+          }
+        },
+        "client": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        }
+      }
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "status"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "proposal": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "wait": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "revoke": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority",
+        "request"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "revoke"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        }
+      }
+    },
+    "list": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "list"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority",
+        "description"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "proposal"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "description": {
+          "type": "object"
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "test": {
+          "type": "object",
+          "properties": {
+            "parameters": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            },
+            "outside": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "decision": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority",
+        "reply_to",
+        "request",
+        "request_hash",
+        "status"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "decision"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "reply_to": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "request_hash": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "granted",
+            "denied",
+            "failed",
+            "revoked",
+            "expired"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "approval": {
+          "type": "object",
+          "required": [
+            "code"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[0-9]{6}$"
+            },
+            "url": {
+              "type": "string"
+            }
+          }
+        },
+        "grant": {
+          "type": "object",
+          "required": [
+            "permissions",
+            "expires",
+            "evidence"
+          ],
+          "properties": {
+            "permissions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "parameters": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            "expires": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "credential": {
+              "type": "string"
+            },
+            "credential_expires": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "evidence": {
+              "type": "object",
+              "required": [
+                "observation",
+                "expiry"
+              ],
+              "properties": {
+                "observation": {
+                  "enum": [
+                    "service",
+                    "probes",
+                    "none"
+                  ]
+                },
+                "expiry": {
+                  "enum": [
+                    "service",
+                    "authority",
+                    "owner"
+                  ]
+                },
+                "entitlements": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "probes": {
+                  "type": "integer"
+                },
+                "checked": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "removed": {
+                  "enum": [
+                    "service",
+                    "unconfirmed",
+                    "expiry"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "listing": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority",
+        "reply_to",
+        "requests"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "listing"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "reply_to": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "requests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "request",
+              "request_hash",
+              "service",
+              "status",
+              "subject"
+            ],
+            "properties": {
+              "request": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{16,128}$"
+              },
+              "request_hash": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "service": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "pending",
+                  "granted"
+                ]
+              },
+              "subject": {
+                "type": "string"
+              },
+              "expires": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "oasi",
+        "type",
+        "id",
+        "time",
+        "authority",
+        "reply_to",
+        "proposal",
+        "proposal_hash",
+        "status"
+      ],
+      "properties": {
+        "oasi": {
+          "const": "0.0.1-draft"
+        },
+        "type": {
+          "const": "receipt"
+        },
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "time": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "authority": {
+          "type": "string"
+        },
+        "reply_to": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "proposal": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{16,128}$"
+        },
+        "proposal_hash": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "accepted",
+            "rejected"
+          ]
+        },
+        "service": {
+          "type": "string"
+        },
+        "observation": {
+          "enum": [
+            "service",
+            "probes",
+            "none"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "ok"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "detail": {
+                "type": "string"
+              },
+              "skipped": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

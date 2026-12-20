@@ -1,0 +1,420 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}/installations/{connection.installation_id}",
+  "name": "GitHub (through a GitHub App)",
+  "summary": "Repositories and issues of one GitHub account, through installation access tokens of a GitHub App that the owner created and installed.",
+  "documentation": "https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app",
+  "permissions": [
+    {
+      "id": "contents.read",
+      "description": "Read the code of one repository: files, branches, commits, tags and releases, through the API and by cloning over HTTPS.",
+      "parameters": {
+        "repository": {
+          "description": "Repository name without the owner, for example website",
+          "pattern": "[A-Za-z0-9_.-]{1,100}",
+          "example": "website"
+        }
+      },
+      "native": {
+        "key": "contents",
+        "level": "read"
+      },
+      "entitlements": [
+        "{repository}:contents:read",
+        "{repository}:metadata:read"
+      ],
+      "probe": {
+        "http": {
+          "path": "/repos/{connection.owner}/{repository}/commits",
+          "query": {
+            "per_page": "1"
+          }
+        },
+        "allowed": [
+          200,
+          409
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "contents.write",
+      "description": "Read and change the code of one repository: push commits, create and delete branches and tags, create releases. Includes contents.read. Does not allow changing files under .github/workflows, and protected branches and rulesets keep their own rules.",
+      "parameters": {
+        "repository": {
+          "description": "Repository name without the owner, for example website",
+          "pattern": "[A-Za-z0-9_.-]{1,100}",
+          "example": "website"
+        }
+      },
+      "native": {
+        "key": "contents",
+        "level": "write"
+      },
+      "entitlements": [
+        "{repository}:contents:read",
+        "{repository}:contents:write",
+        "{repository}:metadata:read"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/repos/{connection.owner}/{repository}/git/refs",
+          "json": {
+            "ref": "refs/heads/oasi-probe",
+            "sha": "0000000000000000000000000000000000000000"
+          }
+        },
+        "safe": true,
+        "note": "The sha is the null object id, which never exists: GitHub checks the contents permission, then refuses to create the reference with 422. Nothing is created.",
+        "allowed": [
+          422
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "issues.read",
+      "description": "Read the issues of one repository, with their comments, labels and milestones.",
+      "parameters": {
+        "repository": {
+          "description": "Repository name without the owner, for example website",
+          "pattern": "[A-Za-z0-9_.-]{1,100}",
+          "example": "website"
+        }
+      },
+      "native": {
+        "key": "issues",
+        "level": "read"
+      },
+      "entitlements": [
+        "{repository}:issues:read",
+        "{repository}:metadata:read"
+      ],
+      "probe": {
+        "http": {
+          "path": "/repos/{connection.owner}/{repository}/issues",
+          "query": {
+            "per_page": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "issues.write",
+      "description": "Read, open, edit, comment, label and close the issues of one repository. Includes issues.read.",
+      "parameters": {
+        "repository": {
+          "description": "Repository name without the owner, for example website",
+          "pattern": "[A-Za-z0-9_.-]{1,100}",
+          "example": "website"
+        }
+      },
+      "native": {
+        "key": "issues",
+        "level": "write"
+      },
+      "entitlements": [
+        "{repository}:issues:read",
+        "{repository}:issues:write",
+        "{repository}:metadata:read"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/repos/{connection.owner}/{repository}/issues",
+          "json": {}
+        },
+        "safe": true,
+        "note": "An issue without a title is refused with 422 after the issues permission was checked. Nothing is created.",
+        "allowed": [
+          422
+        ],
+        "refused": [
+          401,
+          403,
+          404,
+          410
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.id)) * $count($distinct(permissions.parameters.repository)) = $count(permissions)",
+      "message": "A GitHub token carries one set of permissions for all its repositories: ask for every permission on every repository you name, or make separate requests."
+    },
+    {
+      "require": "=$count($distinct(permissions.parameters.repository)) <= 100",
+      "message": "One request can name at most 100 repositories."
+    }
+  ],
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "GitHub installation tokens last one hour and cannot be made shorter or longer: the Authority issues a new one when the client asks before the old one ends, and revokes the old one. If the Authority could not revoke at the deadline, the last token would keep working for at most one more hour.",
+    "Every token can also read the metadata of its repositories (name, visibility, collaborators list, languages): GitHub adds this to every token.",
+    "A token can read public repositories like anyone on the internet; the permissions here matter only for private and internal repositories.",
+    "Actions taken with the token appear as the GitHub App, not as a person.",
+    "GitHub has no call that reads back the permissions of an existing installation token: observation re-reads the token's repositories live, and takes the permissions from GitHub's own answer when the token was issued.",
+    "Since 2026 installation tokens are stateless JWTs of about 520 characters; GitHub still documents their revocation through DELETE /installation/token, and the Authority confirms it by trying the token again.",
+    "The app's private key, held by the Authority, can issue tokens with every permission of the installation on every repository it covers: install the app only on the repositories you want to offer, with only the permissions listed in the connection."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.token}"
+    },
+    "expires": "=$floor($toMillis(state.expires_at) / 1000)",
+    "summary": "A GitHub App installation token for the REST and GraphQL API. To clone or push over HTTPS, use it as the password with the user name x-access-token at https://github.com."
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the GitHub REST API",
+        "default": "https://api.github.com",
+        "example": "https://api.github.com"
+      },
+      "client_id": {
+        "description": "Client ID of the GitHub App, for example Iv23liABCDEF123456"
+      },
+      "installation_id": {
+        "description": "Id of the app's installation on your account, the number at the end of its settings URL"
+      },
+      "owner": {
+        "description": "Login of the account or organization the app is installed on"
+      },
+      "private_key": {
+        "description": "A private key of the GitHub App, the PEM file GitHub generated",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "session": [
+      {
+        "id": "app_jwt",
+        "secret": {
+          "jwt": "=$jwt({ 'iat': $unix() - 60, 'exp': $unix() + 540, 'iss': connection.client_id }, connection.private_key)"
+        }
+      }
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {session.jwt}",
+        "x-github-api-version": "2022-11-28"
+      }
+    },
+    "requires": "A GitHub App that you create on your account (Settings, Developer settings, GitHub Apps), private to your account, with webhooks turned off and these repository permissions and no others: Contents: Read and write; Issues: Read and write; Metadata: Read-only (GitHub requires it). Install it on your account with 'Only select repositories', choosing the repositories you want to offer. Give the Authority the app's client ID, the installation id, your login and one private key generated for the app. The Authority only creates, uses and revokes installation tokens and reads the installation.",
+    "check": [
+      {
+        "id": "installation",
+        "http": {
+          "path": "/app/installations/{connection.installation_id}"
+        },
+        "expect": {
+          "=": [
+            "response.status = 200",
+            "and response.body.account.login = connection.owner",
+            "and response.body.suspended_at = null",
+            "and $count($keys(response.body.permissions)[$not($ in ['contents', 'issues', 'metadata'])]) = 0"
+          ]
+        },
+        "message": "The installation does not exist, is suspended, belongs to another account, or has permissions beyond contents, issues and metadata."
+      }
+    ]
+  },
+  "expressions": {
+    "gh_permissions": {
+      "=": [
+        "function($ps) {",
+        "  $merge([$distinct($ps.native.key).(",
+        "    $k := $;",
+        "    { $k: ('write' in $ps[native.key = $k].native.level) ? 'write' : 'read' }",
+        "  )])",
+        "}"
+      ]
+    },
+    "gh_repositories": "=function($ps) { [$distinct($ps.parameters.repository)] }"
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/app/installations/{connection.installation_id}/access_tokens",
+          "json": {
+            "repositories": "=$gh_repositories(permissions)",
+            "permissions": "=$gh_permissions(permissions)"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "GitHub did not issue the installation token. The installation may not cover the repositories or the permissions asked.",
+        "save": {
+          "expires_at": "=response.body.expires_at",
+          "permissions": "=response.body.permissions",
+          "repository_selection": "=response.body.repository_selection"
+        },
+        "secret": {
+          "token": "=response.body.token"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "installation",
+        "http": {
+          "path": "/app/installations/{connection.installation_id}"
+        },
+        "expect": "=response.status = 200 and response.body.suspended_at = null",
+        "message": "The installation is gone or suspended."
+      },
+      {
+        "id": "token_repositories",
+        "http": {
+          "path": "/installation/repositories",
+          "query": {
+            "per_page": "100"
+          },
+          "auth": "credential"
+        },
+        "expect": "=response.status = 200 and response.body.total_count = $count(response.body.repositories)",
+        "message": "The token's repositories could not be read in one page.",
+        "entitlements": {
+          "=": [
+            "(",
+            "  $sp := state.permissions;",
+            "  $levels := [$keys($sp).(",
+            "    $k := $;",
+            "    $v := $lookup($sp, $k);",
+            "    $v = 'write' ? [$k & ':read', $k & ':write'] : [$k & ':' & $v]",
+            "  )];",
+            "  [response.body.repositories.( $r := name; $levels.( $r & ':' & $ ) )]",
+            ")"
+          ]
+        }
+      }
+    ],
+    "renew": [
+      {
+        "id": "keep_old",
+        "secret": {
+          "old_token": "=secret.token"
+        }
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/app/installations/{connection.installation_id}/access_tokens",
+          "json": {
+            "repositories": "=$gh_repositories(permissions)",
+            "permissions": "=$gh_permissions(permissions)"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "GitHub did not issue a new installation token.",
+        "save": {
+          "expires_at": "=response.body.expires_at",
+          "permissions": "=response.body.permissions",
+          "repository_selection": "=response.body.repository_selection"
+        },
+        "secret": {
+          "token": "=response.body.token"
+        }
+      },
+      {
+        "id": "revoke_old",
+        "http": {
+          "method": "DELETE",
+          "path": "/installation/token",
+          "auth": {
+            "type": "http",
+            "headers": {
+              "authorization": "Bearer {secret.old_token}"
+            }
+          }
+        },
+        "expect": [
+          204,
+          401
+        ],
+        "message": "GitHub did not revoke the previous installation token."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "revoke_token",
+        "if": "=$exists(state.expires_at)",
+        "http": {
+          "method": "DELETE",
+          "path": "/installation/token",
+          "auth": "credential"
+        },
+        "expect": [
+          204,
+          401
+        ],
+        "message": "GitHub did not revoke the installation token."
+      },
+      {
+        "id": "confirm_revoked",
+        "if": "=$exists(state.expires_at)",
+        "http": {
+          "path": "/installation/repositories",
+          "query": {
+            "per_page": "1"
+          },
+          "auth": "credential"
+        },
+        "expect": [
+          401
+        ],
+        "retry": {
+          "attempts": 5,
+          "seconds": 2
+        },
+        "message": "The installation token still works after its revocation."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app",
+      "https://docs.github.com/en/rest/apps/installations",
+      "https://github.blog/changelog/2026-10-02-stateless-github-app-installation-tokens-rolled-out/"
+    ]
+  }
+}

@@ -1,0 +1,217 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "catalogue",
+  "name": "OASI catalogue",
+  "descriptions": [
+    {
+      "name": "Amazon S3 (AWS account)",
+      "summary": "Objects of S3 general purpose buckets in one AWS account and region, through a dedicated IAM role per grant.",
+      "documentation": "https://docs.aws.amazon.com/IAM/latest/APIReference/",
+      "url": "aws-s3.json"
+    },
+    {
+      "name": "Apache CouchDB",
+      "summary": "A database of JSON documents. Each database has its own list of members and of admins.",
+      "documentation": "https://docs.couchdb.org/en/stable/api/index.html",
+      "url": "couchdb.json",
+      "tried": {
+        "against": "CouchDB 3.5.4",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "ClickHouse",
+      "summary": "A ClickHouse server reached over its HTTP interface: read or add rows of one table, as a temporary ClickHouse user.",
+      "documentation": "https://clickhouse.com/docs/interfaces/http",
+      "url": "clickhouse.json",
+      "tried": {
+        "against": "ClickHouse 26.8",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Cloudflare",
+      "summary": "DNS and cache of the zones of one Cloudflare account, through account-owned API tokens.",
+      "documentation": "https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/",
+      "url": "cloudflare.json"
+    },
+    {
+      "name": "Consul",
+      "summary": "Service discovery and key/value store; access to the key/value store through ACL tokens.",
+      "documentation": "https://developer.hashicorp.com/consul/api-docs/acl/tokens",
+      "url": "consul.json",
+      "tried": {
+        "against": "Consul 1.22.7",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Gitea",
+      "summary": "Self-hosted Git forge. Each grant is a new restricted account that is collaborator of one repository, with one access token limited by scopes.",
+      "documentation": "https://docs.gitea.com/development/api-usage",
+      "url": "gitea.json",
+      "tried": {
+        "against": "Gitea 1.26.4",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "GitHub (through a GitHub App)",
+      "summary": "Repositories and issues of one GitHub account, through installation access tokens of a GitHub App that the owner created and installed.",
+      "documentation": "https://docs.github.com/en/rest/apps/apps#create-an-installation-access-token-for-an-app",
+      "url": "github-app.json"
+    },
+    {
+      "name": "GitLab",
+      "summary": "Git repositories, issues, merge requests and CI, on GitLab.com or a self-managed instance, through project access tokens.",
+      "documentation": "https://docs.gitlab.com/api/project_access_tokens/",
+      "url": "gitlab.json"
+    },
+    {
+      "name": "Google Cloud Storage",
+      "summary": "Objects of Cloud Storage buckets, through a dedicated service account per grant and a conditional IAM binding on each bucket.",
+      "documentation": "https://docs.cloud.google.com/storage/docs/json_api",
+      "url": "google-cloud-storage.json"
+    },
+    {
+      "name": "Grafana",
+      "summary": "Dashboards and folders: access to one folder through a service account with a token that expires.",
+      "documentation": "https://grafana.com/docs/grafana/latest/developers/http_api/",
+      "url": "grafana.json",
+      "tried": {
+        "against": "Grafana 11.6.0",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "HashiCorp Vault KV v2",
+      "summary": "Secrets of the key/value version 2 engine mounted at secret/, given through a dedicated ACL policy and a short lived token.",
+      "documentation": "https://developer.hashicorp.com/vault/api-docs/auth/token",
+      "url": "vault.json",
+      "tried": {
+        "against": "Vault 1.19.5, development server",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "InfluxDB 2",
+      "summary": "Time series buckets, with API tokens limited to reading or writing one bucket.",
+      "documentation": "https://docs.influxdata.com/influxdb/v2/api/authorizations-api-tokens/",
+      "url": "influxdb.json",
+      "tried": {
+        "against": "InfluxDB 2.10",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Keycloak",
+      "summary": "Administration of one Keycloak realm (its users and its clients) through the Admin REST API.",
+      "documentation": "https://www.keycloak.org/docs-api/26.1.5/rest-api/index.html",
+      "url": "keycloak.json",
+      "tried": {
+        "against": "Keycloak 26.1.5",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Kubernetes",
+      "summary": "Config maps and secrets of the namespaces of a Kubernetes cluster, through a service account that exists only for the grant.",
+      "documentation": "https://kubernetes.io/docs/reference/access-authn-authz/",
+      "url": "kubernetes.json",
+      "tried": {
+        "against": "Kubernetes 1.37.4, API server alone",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Meilisearch",
+      "summary": "Search indexes with API keys limited to actions and indexes, with an end date.",
+      "documentation": "https://www.meilisearch.com/docs/reference/api/keys",
+      "url": "meilisearch.json",
+      "tried": {
+        "against": "Meilisearch 1.13",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "MinIO",
+      "summary": "S3 compatible object storage. A grant is a temporary key limited to one bucket, issued by MinIO's AssumeRole with a session policy. The key expires by itself and can be cancelled at once.",
+      "documentation": "https://github.com/minio/minio/blob/RELEASE.2025-04-08T15-41-24Z/docs/sts/assume-role.md",
+      "url": "minio.json",
+      "tried": {
+        "against": "MinIO RELEASE.2025-04-08T15-41-24Z",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "PostgreSQL",
+      "summary": "One login role per grant, with privileges on single tables of one database. For PostgreSQL 17 or later.",
+      "documentation": "https://www.postgresql.org/docs/17/",
+      "url": "postgresql.json",
+      "tried": {
+        "against": "PostgreSQL 17.12",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Qdrant",
+      "summary": "Vector database: collections of points (vectors with payloads), with access tokens per collection.",
+      "documentation": "https://qdrant.tech/documentation/guides/security/",
+      "url": "qdrant.json",
+      "tried": {
+        "against": "Qdrant 1.20.4",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "probes"
+      }
+    },
+    {
+      "name": "RabbitMQ",
+      "summary": "Message broker: access to one virtual host and its queues, given as a RabbitMQ user with its own password and permissions.",
+      "documentation": "https://www.rabbitmq.com/docs/http-api-reference",
+      "url": "rabbitmq.json",
+      "tried": {
+        "against": "RabbitMQ 4.4.2",
+        "on": "2026-12-20",
+        "result": "pass",
+        "observation": "service"
+      }
+    },
+    {
+      "name": "Slack workspace",
+      "summary": "Channels of one Slack workspace, through a dedicated Slack app per grant whose bot is added to the named channel.",
+      "documentation": "https://docs.slack.dev/reference/methods",
+      "url": "slack.json"
+    },
+    {
+      "name": "Stripe account",
+      "summary": "One Stripe account, through a restricted key made by the owner in the Dashboard for each grant.",
+      "documentation": "https://docs.stripe.com/keys",
+      "url": "stripe.json"
+    }
+  ]
+}

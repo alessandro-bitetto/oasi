@@ -1,0 +1,199 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "https://api.stripe.com/?account={connection.account_id}",
+  "name": "Stripe account",
+  "summary": "One Stripe account, through a restricted key made by the owner in the Dashboard for each grant.",
+  "documentation": "https://docs.stripe.com/keys",
+  "permissions": [
+    {
+      "id": "customers.read",
+      "description": "Read every customer of the account, with their addresses, tax ids and balances (Customers: Read). Stripe cannot narrow a key to some customers.",
+      "native": {
+        "dashboard": "Customers",
+        "level": "Read"
+      },
+      "entitlements": [
+        "customer_read"
+      ],
+      "probe": {
+        "http": {
+          "path": "/v1/customers",
+          "query": {
+            "limit": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "customers.write",
+      "description": "Create, change and delete every customer of the account (Customers: Write). Includes customers.read: in Stripe, Write includes Read.",
+      "native": {
+        "dashboard": "Customers",
+        "level": "Write"
+      },
+      "entitlements": [
+        "customer_read",
+        "customer_write"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/v1/customers/cus_oasiprobe0000000000"
+        },
+        "safe": true,
+        "note": "The customer does not exist and the request sets nothing: with the permission Stripe answers 404 resource_missing and changes nothing.",
+        "allowed": [
+          404
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "payment_intents.read",
+      "description": "Read every payment intent of the account: amounts, status, customer and payment method references (PaymentIntents: Read).",
+      "native": {
+        "dashboard": "PaymentIntents",
+        "level": "Read"
+      },
+      "entitlements": [
+        "payment_intent_read"
+      ],
+      "probe": {
+        "http": {
+          "path": "/v1/payment_intents",
+          "query": {
+            "limit": "1"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    }
+  ],
+  "guarantees": {
+    "expiry": "owner",
+    "observation": "probes",
+    "removal": "owner"
+  },
+  "caveats": [
+    "Removal needs the owner: Stripe has no public API to make or expire a restricted key, so at the end the owner is asked to expire it in the Dashboard. Until they do, the key keeps working, also after the deadline.",
+    "Nothing can read a key's permissions back. The probes check this description's permissions only: any other permission set on the key by mistake, or added later in the Dashboard, is not seen.",
+    "Permissions hold for every object of a type in the account; none can be limited to some customers or payments.",
+    "The secret is shown to the owner once and passes through their clipboard to the Authority.",
+    "Do not give the key Connect permissions: with them it can act on connected accounts too.",
+    "An access policy (allowed IP addresses or networks) can be added to the key in the Dashboard; this description does not set one."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "https://api.stripe.com"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.key}"
+    },
+    "summary": "A Stripe restricted key (rk_live_ or rk_test_) for https://api.stripe.com, sent as a bearer token."
+  },
+  "connection": {
+    "inputs": {
+      "account_id": {
+        "description": "The Stripe account id, for example acct_1Nv0FGQ9RKHgCVdK"
+      }
+    },
+    "origins": [
+      "https://api.stripe.com",
+      "https://dashboard.stripe.com"
+    ],
+    "requires": "No Stripe secret. The Authority calls Stripe only with the keys the owner makes. The owner needs a Dashboard role that can create and expire secret keys of this account, and is asked by hand at each grant and at each end."
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "make_key",
+        "manual": {
+          "title": "Create the Stripe key {grant.name} for {request.subject}",
+          "url": "https://dashboard.stripe.com/apikeys",
+          "instructions": [
+            "Check that the Dashboard is on the account {connection.account_id} and in the mode (sandbox or live) you mean to give.",
+            "Click Create secret key, choose to build your own integration, then choose custom permissions.",
+            "=('Set exactly these permissions and leave every other one at None: ' & $join(permissions.(native.dashboard & ': ' & native.level), ', ') & '.')",
+            "Do not choose a template, Full access or any Connect permission.",
+            "Name the key {grant.name}, create it, copy its value (it starts with rk_) and paste it here."
+          ],
+          "inputs": {
+            "key": {
+              "description": "The new restricted key, starting with rk_live_ or rk_test_",
+              "secret": true
+            }
+          }
+        }
+      },
+      {
+        "id": "is_restricted",
+        "expect": "=$substring(secret.key, 0, 8) in ['rk_live_', 'rk_test_']",
+        "message": "That is not a restricted key. A key starting with sk_ has full access: expire it and make a restricted one."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "expire_key",
+        "if": "=$exists(secret.key)",
+        "manual": {
+          "title": "Expire the Stripe key {grant.name}",
+          "url": "https://dashboard.stripe.com/apikeys",
+          "instructions": [
+            "The access given to {request.subject} has ended.",
+            "In API keys, open the menu of the key named {grant.name}, choose Expire key and confirm."
+          ]
+        }
+      },
+      {
+        "id": "key_is_dead",
+        "if": "=$exists(secret.key)",
+        "http": {
+          "path": "/v1/balance",
+          "auth": "credential"
+        },
+        "expect": [
+          401
+        ],
+        "retry": {
+          "attempts": 10,
+          "seconds": 30
+        },
+        "message": "The key {grant.name} still works: expire it in the Stripe Dashboard.",
+        "note": "An expired key answers 401 on any endpoint; a live key answers 200 or 403."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://docs.stripe.com/keys",
+      "https://docs.stripe.com/keys/restricted-api-keys",
+      "https://docs.stripe.com/keys/permissions-reference",
+      "https://docs.stripe.com/api/errors",
+      "https://docs.stripe.com/stripe-apps/api-authentication/managed-api-keys"
+    ],
+    "edits_after_delivery": [
+      "guarantees.expiry and guarantees.removal set to \"owner\", the level for access that only the owner can end by hand, which the format gained after this description was written."
+    ],
+    "not_used": "POST https://api.stripe.com/v2/iam/api_keys exists in private preview for approved Stripe Apps only, and returns live keys encrypted as JWE, which the format cannot decrypt."
+  }
+}

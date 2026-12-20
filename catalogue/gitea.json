@@ -1,0 +1,490 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Gitea",
+  "summary": "Self-hosted Git forge. Each grant is a new restricted account that is collaborator of one repository, with one access token limited by scopes.",
+  "documentation": "https://docs.gitea.com/development/api-usage",
+  "permissions": [
+    {
+      "id": "repository.read",
+      "description": "Read one repository through the API and with git over HTTP: clone and fetch, files, commits, branches, tags, pull requests, releases, the wiki and the logs of Actions runs. Read only: every request that changes something is refused. Does not allow reading issues (see issues.read). What it returns names the people who work on the repository, with their e-mail address where their settings show it.",
+      "parameters": {
+        "repository": {
+          "description": "Owner and name of one repository, written owner/name, for example acme/website",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,39}/\\.?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}",
+          "max_length": 141,
+          "example": "acme/website"
+        }
+      },
+      "native": {
+        "scope": "read:repository",
+        "level": "read"
+      },
+      "entitlements": "=[\"repository:read:\" & $lowercase(repository)]"
+    },
+    {
+      "id": "repository.write",
+      "description": "Change one repository: push to every branch that is not protected, create and delete branches and tags, change files through the API, open, review and merge pull requests, publish releases, edit the wiki, approve, cancel and restart Actions runs. Includes everything of repository.read, because Gitea gives no writing without reading. Pushed workflow files run with the secrets the repository gives to Actions. Does not allow changing the repository's settings, its collaborators, webhooks, deploy keys or branch protection, and does not allow deleting the repository. Does not allow writing issues (see issues.write).",
+      "parameters": {
+        "repository": {
+          "description": "Owner and name of one repository, written owner/name, for example acme/website",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,39}/\\.?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}",
+          "max_length": 141,
+          "example": "acme/website"
+        }
+      },
+      "native": {
+        "scope": "write:repository",
+        "level": "write"
+      },
+      "entitlements": "=[\"repository:read:\" & $lowercase(repository), \"repository:write:\" & $lowercase(repository)]",
+      "probe": {
+        "http": {
+          "path": "/{repository|path}.git/info/refs",
+          "query": {
+            "service": "git-receive-pack"
+          }
+        },
+        "note": "Asks for the list of references that git reads before a push. Gitea answers it only to an identity that may push to the repository. Nothing is sent and nothing changes.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "issues.read",
+      "description": "Read the issues of one repository: issues, their comments and attachments, labels and milestones. Pull requests appear among the issues with their title, text and discussion. Read only. Does not allow cloning the repository or reading its files (see repository.read).",
+      "parameters": {
+        "repository": {
+          "description": "Owner and name of one repository, written owner/name, for example acme/website",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,39}/\\.?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}",
+          "max_length": 141,
+          "example": "acme/website"
+        }
+      },
+      "native": {
+        "scope": "read:issue",
+        "level": "read"
+      },
+      "entitlements": "=[\"issues:read:\" & $lowercase(repository)]"
+    },
+    {
+      "id": "issues.write",
+      "description": "Write the issues of one repository: open, edit, close and reopen issues, comment, set labels, milestones and assignees, create and delete labels and milestones. The same changes apply to the title, text, labels and state of pull requests, because Gitea treats them as issues. Includes everything of issues.read, because Gitea gives no writing without reading. Does not allow reading or changing code. Gitea has one access level per collaborator for the whole repository, so the account behind the token gets write access to the repository and only the scope of the token keeps it away from the code; the password of that account is random and nobody receives it.",
+      "parameters": {
+        "repository": {
+          "description": "Owner and name of one repository, written owner/name, for example acme/website",
+          "pattern": "[A-Za-z0-9][A-Za-z0-9_.-]{0,39}/\\.?[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}",
+          "max_length": 141,
+          "example": "acme/website"
+        }
+      },
+      "native": {
+        "scope": "write:issue",
+        "level": "write"
+      },
+      "entitlements": "=[\"issues:read:\" & $lowercase(repository), \"issues:write:\" & $lowercase(repository)]",
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/api/v1/repos/{repository|path}/labels",
+          "json": {}
+        },
+        "safe": true,
+        "note": "Creating a label needs a name and a colour. The request has neither, so Gitea refuses it with 422 after it has checked the right to write issues, and creates nothing.",
+        "allowed": [
+          422
+        ],
+        "refused": [
+          401,
+          403,
+          404
+        ]
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.repository)) = 1",
+      "message": "One request can name one repository only: the scopes of a Gitea token apply to every repository its account can reach, so two repositories cannot be kept apart in one token. Ask once for each repository."
+    }
+  ],
+  "baseline": [
+    {
+      "entitlement": "instance:public-info",
+      "description": "Every token that Gitea accepts can read what the instance shows to anyone who can reach it: its version, its public settings and its lists of licence, label and .gitignore templates. No repository, user or organization is part of it. Observed with the credential itself."
+    }
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "token {secret.token}"
+    },
+    "summary": "Send the header with every request to the API under /api/v1. Git over HTTP accepts the same header, for example with git -c http.extraHeader."
+  },
+  "guarantees": {
+    "expiry": "authority",
+    "observation": "service"
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Address of the Gitea instance, without a path and without a final slash",
+        "example": "https://gitea.example.com"
+      },
+      "admin_username": {
+        "description": "User name of a site administrator of the instance",
+        "example": "gitea-admin"
+      },
+      "admin_password": {
+        "description": "Password of that administrator",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "=\"Basic \" & $base64encode(connection.admin_username & \":\" & connection.admin_password)"
+      }
+    },
+    "requires": "A site administrator that signs in with its user name and password, without two-factor authentication. Gitea lets only a site administrator create and delete user accounts, and creates, lists and deletes access tokens only for a caller that signs in with a password, not with a token. The procedures create, edit and delete accounts whose name starts with oasi-, add them to and remove them from the one repository of the grant, create, list and delete their access tokens, and read what they can reach. Nothing else is called.",
+    "check": [
+      {
+        "id": "list_accounts",
+        "http": {
+          "path": "/api/v1/admin/users",
+          "query": {
+            "limit": "1"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "note": "Only a site administrator gets an answer here."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "password",
+        "generate": {
+          "password": {
+            "bytes": 32
+          }
+        },
+        "save": {
+          "repository": "=$distinct(permissions.parameters.repository)"
+        },
+        "note": "Gitea does not create a local account without a password. Nobody receives this one."
+      },
+      {
+        "id": "create_account",
+        "http": {
+          "method": "POST",
+          "path": "/api/v1/admin/users",
+          "json": {
+            "username": "{grant.name}",
+            "email": "{grant.name}@oasi.invalid",
+            "full_name": "=$substring(\"OASI grant for \" & request.subject, 0, 100)",
+            "password": "{secret.password}aA1!",
+            "must_change_password": false,
+            "send_notify": false,
+            "restricted": true,
+            "visibility": "private"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "save": {
+          "user_id": "=response.body.id"
+        },
+        "note": "A restricted account sees only the repositories it is added to: public repositories and organizations stay hidden from it."
+      },
+      {
+        "id": "limit_account",
+        "http": {
+          "method": "PATCH",
+          "path": "/api/v1/admin/users/{grant.name}",
+          "json": {
+            "source_id": 0,
+            "login_name": "{grant.name}",
+            "restricted": true,
+            "max_repo_creation": 0,
+            "allow_create_organization": false,
+            "allow_git_hook": false,
+            "allow_import_local": false,
+            "description": "=$substring(\"Created by OASI. \" & request.purpose, 0, 255)"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "note": "Takes away the right to create repositories and organizations, so that a token that writes cannot fork or migrate a repository into the account's own name. Gitea does not show this limit through its API, so it is not read back."
+      },
+      {
+        "id": "add_collaborator",
+        "http": {
+          "method": "PUT",
+          "path": "/api/v1/repos/{state.repository|path}/collaborators/{grant.name}",
+          "json": {
+            "permission": "=\"write\" in permissions.native.level ? \"write\" : \"read\""
+          }
+        },
+        "expect": [
+          204
+        ]
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/api/v1/users/{grant.name}/tokens",
+          "json": {
+            "name": "{grant.name}",
+            "scopes": "=[$distinct(permissions.native.scope)]"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "save": {
+          "token_id": "=response.body.id"
+        },
+        "secret": {
+          "token": "=response.body.sha1"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "account",
+        "http": {
+          "path": "/api/v1/users/{grant.name}"
+        },
+        "expect": [
+          200
+        ]
+      },
+      {
+        "id": "tokens",
+        "http": {
+          "path": "/api/v1/users/{grant.name}/tokens",
+          "query": {
+            "limit": "50"
+          }
+        },
+        "expect": [
+          200
+        ]
+      },
+      {
+        "id": "organizations",
+        "http": {
+          "path": "/api/v1/users/{grant.name}/orgs",
+          "query": {
+            "limit": "50"
+          }
+        },
+        "expect": [
+          200
+        ]
+      },
+      {
+        "id": "public_info",
+        "http": {
+          "path": "/api/v1/version",
+          "auth": "credential"
+        },
+        "expect": [
+          200,
+          401,
+          403
+        ],
+        "note": "Asked with the new credential. Gitea answers 401 here to a token it does not know."
+      },
+      {
+        "id": "organizations_seen",
+        "http": {
+          "path": "/api/v1/orgs",
+          "query": {
+            "limit": "50"
+          },
+          "auth": "credential"
+        },
+        "expect": [
+          200,
+          401,
+          403
+        ],
+        "note": "Asked with the new credential. Gitea 1.26 answers this list to every token, whatever its scopes. A restricted account that belongs to no organization gets an empty list; an organization that shows up is reported."
+      },
+      {
+        "id": "read_code",
+        "http": {
+          "path": "/api/v1/repos/{state.repository|path}",
+          "auth": "credential"
+        },
+        "expect": [
+          200,
+          401,
+          403,
+          404
+        ],
+        "note": "Asked with the new credential: can it read the repository through the API?"
+      },
+      {
+        "id": "read_git",
+        "http": {
+          "path": "/{state.repository|path}.git/info/refs",
+          "query": {
+            "service": "git-upload-pack"
+          },
+          "auth": "credential"
+        },
+        "expect": [
+          200,
+          401,
+          403,
+          404
+        ],
+        "note": "Asked with the new credential: the list of references that git reads before a clone or a fetch."
+      },
+      {
+        "id": "read_issues",
+        "http": {
+          "path": "/api/v1/repos/{state.repository|path}/issues",
+          "query": {
+            "limit": "1"
+          },
+          "auth": "credential"
+        },
+        "expect": [
+          200,
+          401,
+          403,
+          404
+        ],
+        "note": "Asked with the new credential: can it read the issues?"
+      },
+      {
+        "id": "repositories",
+        "http": {
+          "path": "/api/v1/repos/search",
+          "query": {
+            "limit": "50"
+          },
+          "headers": {
+            "Sudo": "{grant.name}"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "note": "Asked in the name of the account (Sudo), without a token: every repository the account can see, with the level Gitea computes for it. The scopes of the token, read from the list of tokens, say how much of that level the token can use. For the repository of the grant, reading is reported only when the calls made with the credential agree; a call that answers without a right that explains it is reported as unexplained.",
+        "entitlements": "=($s := [steps.tokens.body.scopes]; $all := \"all\" in $s; $rr := $all or \"read:repository\" in $s or \"write:repository\" in $s; $rw := $all or \"write:repository\" in $s; $ir := $all or \"read:issue\" in $s or \"write:issue\" in $s; $iw := $all or \"write:issue\" in $s; $known := [\"read:repository\", \"write:repository\", \"read:issue\", \"write:issue\"]; $code := \"repository:read:\" & $lowercase(state.repository); $issues := \"issues:read:\" & $lowercase(state.repository); $codeok := steps.read_code.status = 200 and steps.read_git.status = 200; $codeany := steps.read_code.status = 200 or steps.read_git.status = 200; $issuesok := steps.read_issues.status = 200; $d := [response.body.data.($n := $lowercase(full_name); [$rr and permissions.pull ? \"repository:read:\" & $n, $rw and permissions.push ? \"repository:write:\" & $n, $rw and permissions.pull and $not(permissions.push) ? \"repository:propose:\" & $n, $rw and permissions.admin ? \"repository:admin:\" & $n, $ir and permissions.pull ? \"issues:read:\" & $n, $iw and permissions.push ? \"issues:write:\" & $n, $iw and permissions.pull and $not(permissions.push) ? \"issues:open:\" & $n, $iw and permissions.admin ? \"issues:admin:\" & $n])]; [steps.public_info.status = 200 ? \"instance:public-info\", steps.account.body.is_admin = true ? \"account:site-administrator\", $not(steps.account.body.restricted = true) ? \"account:not-restricted\", steps.organizations.body.(\"organization:member:\" & $lowercase(name)), steps.organizations_seen.status = 200 ? steps.organizations_seen.body.(\"organization:visible:\" & $lowercase(name)), steps.tokens.body[id != $$.state.token_id].(\"token:other:\" & name), $distinct($s)[$not($ in $known)].(\"token:scope:\" & $), $number(response.headers.\"x-total-count\") > $count(response.body.data) ? \"repository:more-than-listed\", $d[$not(($ = $code and $not($codeok)) or ($ = $issues and $not($issuesok)))], $codeany and $not($code in $d) ? \"unexplained:\" & $code, $issuesok and $not($issues in $d) ? \"unexplained:\" & $issues])"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_token",
+        "if": "=$exists(state.token_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/v1/users/{grant.name}/tokens/{state.token_id}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "note": "First, so that the credential stops working even if a later step fails."
+      },
+      {
+        "id": "remove_collaborator",
+        "if": "=$exists(state.user_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/v1/repos/{state.repository|path}/collaborators/{grant.name}"
+        },
+        "expect": [
+          204,
+          404,
+          422
+        ],
+        "note": "404: the repository is gone. 422: the account is gone."
+      },
+      {
+        "id": "delete_account",
+        "http": {
+          "method": "DELETE",
+          "path": "/api/v1/admin/users/{grant.name}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "note": "Deletes the account with its tokens and its place in the repository. Issues and comments it wrote stay."
+      },
+      {
+        "id": "confirm_refused",
+        "if": "=$exists(state.token_id)",
+        "http": {
+          "path": "/api/v1/repos/{state.repository|path}",
+          "auth": "none",
+          "headers": {
+            "authorization": "token {secret.token}"
+          }
+        },
+        "expect": [
+          401
+        ],
+        "retry": {
+          "attempts": 3,
+          "seconds": 1
+        },
+        "note": "Asked with the removed token. Gitea answers 401 to a token it does not know. Any other answer means the credential still works, and the removal fails."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Fable",
+    "documents": [
+      "https://docs.gitea.com/development/api-usage",
+      "https://docs.gitea.com/development/oauth2-provider",
+      "https://docs.gitea.com/usage/access-control/permissions",
+      "https://docs.gitea.com/help/faq#restricted-users",
+      "https://docs.gitea.com/api/1.26/",
+      "The API reference that the instance serves at /swagger.v1.json (version 1.26.4)"
+    ],
+    "tried": {
+      "against": "Gitea 1.26.4",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "A step of grant that stopped a request naming two repositories became a rule, so that such a request is refused before the owner is asked. The acceptance test asks for two resources in one request since the description was written."
+    ],
+    "notes": [
+      "repository.read and issues.read have no probe. Gitea gives reading whenever it gives writing, so the call that proves reading also answers under repository.write or issues.write alone, and section 6 of the specification asks that the probe of a permission that was not granted is refused. The same calls are made with the new credential inside procedures.observe instead, where the entitlements of the writing permissions can say that reading comes with them.",
+      "procedures.revoke ends with a call made with the removed token and fails unless Gitea answers 401.",
+      "Gitea does not show the repository creation limit of an account through its API, so the step limit_account is not read back.",
+      "Gitea access tokens have no expiry date, so the Authority removes the access at the deadline.",
+      "The checks use git over HTTP. On an instance that turns it off, the repository permissions are refused."
+    ]
+  }
+}

@@ -1,0 +1,557 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Keycloak",
+  "summary": "Administration of one Keycloak realm (its users and its clients) through the Admin REST API.",
+  "documentation": "https://www.keycloak.org/docs-api/26.1.5/rest-api/index.html",
+  "permissions": [
+    {
+      "id": "users.read",
+      "description": "Read the users of one realm: their profile, attributes, email, group memberships, role mappings, active sessions (with IP addresses), linked identity providers and which kinds of credentials they have (for example a password and its date), never the secret values. Also lists the realm's groups. Does not allow any change.",
+      "parameters": {
+        "realm": {
+          "description": "Name of a realm other than master, for example shop",
+          "pattern": "(?!master$)[A-Za-z0-9][A-Za-z0-9_.-]{0,63}"
+        }
+      },
+      "native": {
+        "roles": [
+          "view-users"
+        ]
+      },
+      "entitlements": [
+        "{realm}:view-users",
+        "{realm}:query-users",
+        "{realm}:query-groups"
+      ],
+      "probe": {
+        "http": {
+          "path": "/admin/realms/{realm}/users",
+          "query": {
+            "max": "1",
+            "briefRepresentation": "true"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "users.manage",
+      "description": "Create, change and delete the users and groups of one realm, set their passwords, end their sessions and change their group memberships. Includes users.read. This is control over every account of the realm: the holder can set the password of a user who administers the realm and sign in as that user, and can give users it creates the realm administration roles it holds itself. Users and changes it makes stay after the access ends.",
+      "parameters": {
+        "realm": {
+          "description": "Name of a realm other than master, for example shop",
+          "pattern": "(?!master$)[A-Za-z0-9][A-Za-z0-9_.-]{0,63}"
+        }
+      },
+      "native": {
+        "roles": [
+          "manage-users",
+          "view-users"
+        ]
+      },
+      "entitlements": [
+        "{realm}:manage-users",
+        "{realm}:view-users",
+        "{realm}:query-users",
+        "{realm}:query-groups"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/admin/realms/{realm}/users",
+          "json": {}
+        },
+        "safe": true,
+        "note": "Creating a user without a username: Keycloak checks the manage-users right first (403 without it), then refuses the empty user with 400 'User name is missing' and stores nothing.",
+        "allowed": "=response.status = 400",
+        "refused": [
+          401,
+          403
+        ]
+      }
+    },
+    {
+      "id": "clients.read",
+      "description": "Read the configuration of every client (application) of one realm, including the client secret of every confidential client. With a secret the holder can obtain tokens as that client, with the roles of its service account: grant this only where every client secret of the realm may be shown to the holder. Does not allow any change.",
+      "parameters": {
+        "realm": {
+          "description": "Name of a realm other than master, for example shop",
+          "pattern": "(?!master$)[A-Za-z0-9][A-Za-z0-9_.-]{0,63}"
+        }
+      },
+      "native": {
+        "roles": [
+          "view-clients"
+        ]
+      },
+      "entitlements": [
+        "{realm}:view-clients",
+        "{realm}:query-clients"
+      ],
+      "probe": {
+        "http": {
+          "path": "/admin/realms/{realm}/clients",
+          "query": {
+            "clientId": "realm-management"
+          }
+        },
+        "allowed": "=response.status = 200 and $count(response.body) = 1",
+        "refused": "=response.status in [401, 403] or (response.status = 200 and $count(response.body) = 0)"
+      }
+    }
+  ],
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.realm)) = 1",
+      "message": "One request can name one realm only: ask once for each realm."
+    }
+  ],
+  "limits": {
+    "min_ttl": 60,
+    "max_ttl": 86400
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "Keycloak writes the roles into each access token when it issues it. A role taken away from the identity at Keycloak still works in the token already issued until that token ends (at most 300 seconds). Ending the access through the Authority deletes the identity, which stops every token at once.",
+    "users.manage leaves its effects behind: users it created, passwords it set and roles it gave stay after the access ends. Observation checks only the identity the grant created, not what the holder did with it.",
+    "clients.read shows the secrets of the realm's confidential clients. The identities this description creates sign in with a key that only the Authority holds, so their own secret field is never usable.",
+    "Any of these permissions also lets the holder read the realm's name and a few basic settings and list the realm's roles, as every realm administration role does in Keycloak.",
+    "Each grant creates, in the realm, a client named after the grant (oasi- and 12 hexadecimal digits) and its service account user service-account-oasi-..., visible to the realm's administrators. With users.manage, a holder can also see and change the service account users of other grants in the same realm.",
+    "Like every user of the realm, the service account has the realm's default roles (by default: manage its own account, offline_access, uma_authorization). They give no administration rights.",
+    "The end of each token is computed with the Authority's clock and enforced with Keycloak's clock: a difference between the two clocks moves the end by as much.",
+    "The master realm is refused: administration roles there reach every other realm. A grant is refused when the server has fine-grained admin permissions enabled, because they can give an identity rights that its roles do not show."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.token}"
+    },
+    "expires": "=state.token_expires",
+    "summary": "A Keycloak access token for the Admin REST API, sent as a bearer token to /admin/realms/<realm>/... of the granted realm. It lasts at most 300 seconds and never past the end of the grant: ask for the request's status again to receive a new one."
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the Keycloak server, without a path",
+        "example": "https://sso.example"
+      },
+      "admin_realm": {
+        "description": "Realm of the administrator account, usually master",
+        "default": "master",
+        "example": "master"
+      },
+      "admin_username": {
+        "description": "Username of the administrator account",
+        "example": "admin"
+      },
+      "admin_password": {
+        "description": "Password of the administrator account",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "session": [
+      {
+        "id": "sign_in",
+        "http": {
+          "method": "POST",
+          "path": "/realms/{connection.admin_realm}/protocol/openid-connect/token",
+          "form": {
+            "grant_type": "password",
+            "client_id": "admin-cli",
+            "username": "{connection.admin_username}",
+            "password": "{connection.admin_password}"
+          }
+        },
+        "expect": [
+          200
+        ],
+        "message": "Keycloak refused the administrator's sign-in.",
+        "secret": {
+          "access_token": "=response.body.access_token",
+          "refresh_token": "=response.body.refresh_token"
+        }
+      }
+    ],
+    "session_end": [
+      {
+        "id": "sign_out",
+        "http": {
+          "method": "POST",
+          "path": "/realms/{connection.admin_realm}/protocol/openid-connect/logout",
+          "auth": "none",
+          "form": {
+            "client_id": "admin-cli",
+            "refresh_token": "{session.refresh_token}"
+          }
+        },
+        "expect": [
+          204
+        ],
+        "note": "Ends the administrator session that sign_in opened."
+      }
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {session.access_token}"
+      }
+    },
+    "requires": "An account that signs in with a password through the admin-cli client of its realm and, for each realm that grants may name: creates, reads and deletes clients; reads service account users and changes their client role mappings; and holds itself the roles it hands out (view-users, manage-users, view-clients of that realm), because Keycloak lets an administrator give only the administration roles it has. From the master realm these are the roles manage-clients, manage-users, view-users and view-clients of the client <realm>-realm. It also reads /admin/serverinfo. A full administrator works but is more than needed.",
+    "check": [
+      {
+        "id": "list_realms",
+        "http": {
+          "path": "/admin/realms",
+          "query": {
+            "briefRepresentation": "true"
+          }
+        },
+        "expect": [
+          200
+        ]
+      },
+      {
+        "id": "no_fine_grained_permissions",
+        "http": {
+          "path": "/admin/serverinfo"
+        },
+        "expect": "=response.status = 200 and $count(response.body.features[name in ['ADMIN_FINE_GRAINED_AUTHZ', 'ADMIN_FINE_GRAINED_AUTHZ_V2'] and enabled = true]) = 0",
+        "message": "Fine-grained admin permissions are enabled on this server: they can give an identity rights its roles do not show, so this description cannot observe access completely."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "no_fine_grained_permissions",
+        "http": {
+          "path": "/admin/serverinfo"
+        },
+        "expect": "=response.status = 200 and $count(response.body.features[name in ['ADMIN_FINE_GRAINED_AUTHZ', 'ADMIN_FINE_GRAINED_AUTHZ_V2'] and enabled = true]) = 0",
+        "message": "Fine-grained admin permissions are enabled on this server: access cannot be observed completely, so nothing is granted."
+      },
+      {
+        "id": "discover",
+        "http": {
+          "path": "/realms/{permissions[0].parameters.realm}/.well-known/openid-configuration",
+          "auth": "none"
+        },
+        "expect": [
+          200
+        ],
+        "message": "The realm {permissions[0].parameters.realm} does not exist or is not enabled.",
+        "save": {
+          "realm": "=permissions[0].parameters.realm",
+          "issuer": "=response.body.issuer"
+        }
+      },
+      {
+        "id": "keys",
+        "generate": {
+          "key": {
+            "keypair": "rsa-2048"
+          }
+        }
+      },
+      {
+        "id": "create_client",
+        "http": {
+          "method": "POST",
+          "path": "/admin/realms/{state.realm}/clients",
+          "json": {
+            "clientId": "{grant.name}",
+            "name": "{grant.name}",
+            "description": "=$substring('OASI grant for ' & request.subject & ' until ' & grant.expires_iso, 0, 250)",
+            "enabled": true,
+            "protocol": "openid-connect",
+            "publicClient": false,
+            "bearerOnly": false,
+            "standardFlowEnabled": false,
+            "implicitFlowEnabled": false,
+            "directAccessGrantsEnabled": false,
+            "serviceAccountsEnabled": true,
+            "frontchannelLogout": false,
+            "fullScopeAllowed": true,
+            "clientAuthenticatorType": "client-jwt",
+            "attributes": {
+              "use.jwks.url": "false",
+              "use.jwks.string": "true",
+              "jwks.string": "=$string({ 'keys': [ $merge([state.key.public_jwk, { 'kid': grant.name, 'use': 'sig', 'alg': 'RS256' }]) ] })",
+              "token.endpoint.auth.signing.alg": "RS256",
+              "access.token.lifespan": "60",
+              "client_credentials.use_refresh_token": "false",
+              "oauth2.device.authorization.grant.enabled": "false",
+              "oidc.ciba.grant.enabled": "false"
+            }
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "Keycloak did not create the client for the grant.",
+        "save": {
+          "client_uuid": "=$split(response.headers.location, '/')[-1]"
+        }
+      },
+      {
+        "id": "service_account",
+        "http": {
+          "path": "/admin/realms/{state.realm}/clients/{state.client_uuid}/service-account-user"
+        },
+        "expect": [
+          200
+        ],
+        "save": {
+          "user_id": "=response.body.id"
+        }
+      },
+      {
+        "id": "find_realm_management",
+        "http": {
+          "path": "/admin/realms/{state.realm}/clients",
+          "query": {
+            "clientId": "realm-management"
+          }
+        },
+        "expect": "=response.status = 200 and $count(response.body) = 1",
+        "save": {
+          "rm_uuid": "=response.body[0].id"
+        }
+      },
+      {
+        "id": "realm_management_roles",
+        "http": {
+          "path": "/admin/realms/{state.realm}/clients/{state.rm_uuid}/roles"
+        },
+        "expect": "=response.status = 200 and ( $want := $distinct(permissions.native.roles); $count(response.body[name in $want]) = $count($want) )",
+        "message": "The realm does not have every role the permissions need."
+      },
+      {
+        "id": "map_roles",
+        "http": {
+          "method": "POST",
+          "path": "/admin/realms/{state.realm}/users/{state.user_id}/role-mappings/clients/{state.rm_uuid}",
+          "json": "=( $want := $distinct(permissions.native.roles); [steps.realm_management_roles.body[name in $want].{ 'id': id, 'name': name }] )"
+        },
+        "expect": [
+          204
+        ]
+      },
+      {
+        "id": "token_lifespan",
+        "http": {
+          "method": "PUT",
+          "path": "/admin/realms/{state.realm}/clients/{state.client_uuid}",
+          "json": {
+            "attributes": {
+              "access.token.lifespan": "=$string($min([300, grant.expires - $unix() - 2]))"
+            }
+          }
+        },
+        "expect": [
+          204
+        ],
+        "note": "Right before a token is issued: its life is at most 300 seconds and ends before grant.expires."
+      },
+      {
+        "id": "token",
+        "http": {
+          "method": "POST",
+          "path": "/realms/{state.realm}/protocol/openid-connect/token",
+          "auth": "none",
+          "form": {
+            "grant_type": "client_credentials",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            "client_assertion": "=$assertion(grant.name, state.issuer, secret.key.private)"
+          }
+        },
+        "expect": "=response.status = 200 and $jwtClaims(response.body.access_token).exp <= grant.expires",
+        "message": "Keycloak did not issue a token for the grant that ends in time.",
+        "secret": {
+          "token": "=response.body.access_token"
+        },
+        "save": {
+          "token_expires": "=$jwtClaims(response.body.access_token).exp"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "client",
+        "http": {
+          "path": "/admin/realms/{state.realm}/clients/{state.client_uuid}"
+        },
+        "expect": "=response.status = 200 and response.body.clientId = grant.name",
+        "entitlements": {
+          "=": [
+            "( $r := state.realm; $c := response.body; $a := $c.attributes; $k := $a.'use.jwks.string' = 'true' ? $parseJson($a.'jwks.string').keys : [];",
+            "  [ $c.enabled != true ? $r & ':client:disabled',",
+            "    $c.clientAuthenticatorType != 'client-jwt' ? $r & ':client:authenticator-' & $c.clientAuthenticatorType,",
+            "    $a.'use.jwks.url' = 'true' ? $r & ':client:jwks-url',",
+            "    ($count($k) != 1 or $k[0].n != state.key.public_jwk.n) ? $r & ':client:other-key' ] )"
+          ]
+        },
+        "note": "Reports, as extra entitlements, any change that would let someone other than the Authority obtain this identity's tokens."
+      },
+      {
+        "id": "identity_roles",
+        "http": {
+          "path": "/admin/realms/{state.realm}/users/{state.user_id}/role-mappings/clients/{state.rm_uuid}/composite"
+        },
+        "expect": [
+          200
+        ],
+        "entitlements": "=( $r := state.realm; [response.body.($r & ':' & name)] )",
+        "note": "Effective realm-management roles of the service account, through direct mappings, composite roles, realm roles and groups: what every next token will carry."
+      },
+      {
+        "id": "token_roles",
+        "entitlements": "=( $r := state.realm; [$jwtClaims(secret.token).resource_access.'realm-management'.roles.($r & ':' & $)] )",
+        "note": "The realm-management roles Keycloak wrote into the token in force, which keep working until it ends."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_saved",
+        "if": "=$exists(state.client_uuid)",
+        "http": {
+          "method": "DELETE",
+          "path": "/admin/realms/{permissions[0].parameters.realm}/clients/{state.client_uuid}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "note": "Deleting the client deletes its service account user and that user's role mappings; tokens already issued stop working at once."
+      },
+      {
+        "id": "find_by_name",
+        "http": {
+          "path": "/admin/realms/{permissions[0].parameters.realm}/clients",
+          "query": {
+            "clientId": "{grant.name}"
+          }
+        },
+        "expect": "=response.status in [200, 404]"
+      },
+      {
+        "id": "delete_by_name",
+        "each": "=( $n := grant.name; [steps.find_by_name.body[clientId = $n].id] )",
+        "http": {
+          "method": "DELETE",
+          "path": "/admin/realms/{permissions[0].parameters.realm}/clients/{item}"
+        },
+        "expect": [
+          204,
+          404
+        ],
+        "note": "Covers a grant that failed after the client was created but before its id was saved."
+      },
+      {
+        "id": "client_gone",
+        "if": "=steps.find_by_name.status = 200",
+        "http": {
+          "path": "/admin/realms/{permissions[0].parameters.realm}/clients",
+          "query": {
+            "clientId": "{grant.name}"
+          }
+        },
+        "expect": "=response.status = 200 and $count(response.body) = 0",
+        "message": "The grant's client is still in the realm."
+      },
+      {
+        "id": "service_account_gone",
+        "if": "=$exists(state.user_id)",
+        "http": {
+          "path": "/admin/realms/{permissions[0].parameters.realm}/users/{state.user_id}"
+        },
+        "expect": [
+          404
+        ],
+        "message": "The grant's service account user is still in the realm."
+      }
+    ],
+    "renew": [
+      {
+        "id": "time_left",
+        "expect": "=grant.expires - $unix() >= 15",
+        "message": "Less than 15 seconds of the grant remain: no new token is issued."
+      },
+      {
+        "id": "token_lifespan",
+        "http": {
+          "method": "PUT",
+          "path": "/admin/realms/{state.realm}/clients/{state.client_uuid}",
+          "json": {
+            "attributes": {
+              "access.token.lifespan": "=$string($min([300, grant.expires - $unix() - 2]))"
+            }
+          }
+        },
+        "expect": [
+          204
+        ]
+      },
+      {
+        "id": "token",
+        "http": {
+          "method": "POST",
+          "path": "/realms/{state.realm}/protocol/openid-connect/token",
+          "auth": "none",
+          "form": {
+            "grant_type": "client_credentials",
+            "client_assertion_type": "urn:ietf:params:oauth:client-assertion-type:jwt-bearer",
+            "client_assertion": "=$assertion(grant.name, state.issuer, secret.key.private)"
+          }
+        },
+        "expect": "=response.status = 200 and $jwtClaims(response.body.access_token).exp <= grant.expires",
+        "secret": {
+          "token": "=response.body.access_token"
+        },
+        "save": {
+          "token_expires": "=$jwtClaims(response.body.access_token).exp"
+        }
+      }
+    ]
+  },
+  "expressions": {
+    "assertion": "=function($client, $audience, $key) { $jwt({ 'iss': $client, 'sub': $client, 'aud': $audience, 'jti': $client & '-' & $string($millis()), 'iat': $unix(), 'exp': $unix() + 30 }, $key, { 'kid': $client }) }"
+  },
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://www.keycloak.org/docs/26.1.5/server_admin/index.html (Master realm access control; Dedicated realm admin consoles; Using a service account; Confidential client credentials)",
+      "https://www.keycloak.org/docs/21.1.2/securing_apps/index.html (Client authentication with Signed JWT)",
+      "https://www.keycloak.org/securing-apps/oidc-layers (Token revocation endpoint)",
+      "https://www.keycloak.org/docs-api/26.1.5/rest-api/index.html"
+    ],
+    "tried": {
+      "against": "Keycloak 26.1.5",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "edits_after_delivery": [
+      "The claims of the access token are read with $jwtClaims and $parseJson, which replaced $eval."
+    ]
+  }
+}

@@ -1,0 +1,332 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "https://api.cloudflare.com/accounts/{connection.account_id}",
+  "name": "Cloudflare",
+  "summary": "DNS and cache of the zones of one Cloudflare account, through account-owned API tokens.",
+  "documentation": "https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/",
+  "permissions": [
+    {
+      "id": "dns.read",
+      "description": "Read the DNS records and DNS settings of one zone.",
+      "parameters": {
+        "zone": {
+          "description": "Zone id, 32 hexadecimal characters, shown on the zone's Overview page",
+          "pattern": "[0-9a-f]{32}",
+          "example": "023e105f4ecef8ad9ca31a8372d0c353"
+        }
+      },
+      "native": {
+        "groups": [
+          "DNS Read"
+        ]
+      },
+      "entitlements": [
+        "{zone}:DNS Read"
+      ],
+      "probe": {
+        "http": {
+          "path": "/client/v4/zones/{zone}/dns_records",
+          "query": {
+            "per_page": "5"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          400,
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "dns.write",
+      "description": "Read, create, change and delete any DNS record of one zone, including its MX, TXT and NS records. Includes dns.read.",
+      "parameters": {
+        "zone": {
+          "description": "Zone id, 32 hexadecimal characters, shown on the zone's Overview page",
+          "pattern": "[0-9a-f]{32}",
+          "example": "023e105f4ecef8ad9ca31a8372d0c353"
+        }
+      },
+      "native": {
+        "groups": [
+          "DNS Read",
+          "DNS Write"
+        ]
+      },
+      "entitlements": [
+        "{zone}:DNS Read",
+        "{zone}:DNS Write"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/client/v4/zones/{zone}/dns_records/batch",
+          "json": {}
+        },
+        "safe": true,
+        "note": "A batch with no operations requires DNS Write and changes no record.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          400,
+          401,
+          403,
+          404
+        ]
+      }
+    },
+    {
+      "id": "cache.purge",
+      "description": "Purge cached content of one zone: single URLs, tags, prefixes, hostnames or everything. Does not allow reading or changing settings.",
+      "parameters": {
+        "zone": {
+          "description": "Zone id, 32 hexadecimal characters, shown on the zone's Overview page",
+          "pattern": "[0-9a-f]{32}",
+          "example": "023e105f4ecef8ad9ca31a8372d0c353"
+        }
+      },
+      "native": {
+        "groups": [
+          "Cache Purge"
+        ]
+      },
+      "entitlements": [
+        "{zone}:Cache Purge"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/client/v4/zones/{zone}/purge_cache",
+          "json": {
+            "tags": [
+              "oasi-probe-tag-no-response-carries"
+            ]
+          }
+        },
+        "safe": true,
+        "note": "Purging a cache tag that no cached response carries evicts nothing. It counts against the account's purge rate limit.",
+        "allowed": [
+          200
+        ],
+        "refused": [
+          400,
+          401,
+          403,
+          404
+        ]
+      }
+    }
+  ],
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service",
+    "removal": "immediate"
+  },
+  "caveats": [
+    "dns.write lets the holder delete or redirect every record of the zone, mail and name server records included.",
+    "cache.purge includes purging everything in the zone, which sends all traffic to the origin until the cache fills again.",
+    "Members of the account who can manage API tokens see the token and can change its policies; the Authority notices it at its next look and ends the grant.",
+    "Cloudflare documents no fixed ids for permission groups: they are looked up by name at each grant. If Cloudflare renames a group, grants fail instead of giving something else.",
+    "Cloudflare does not document whether DNS Write alone allows reading, so dns.write asks for DNS Read as well.",
+    "The connecting token can create tokens with any permission the account offers: whoever holds it holds the account's API."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "https://api.cloudflare.com"
+    ],
+    "headers": {
+      "authorization": "Bearer {secret.token}"
+    },
+    "summary": "A Cloudflare API token for https://api.cloudflare.com/client/v4. It stops working at the end of the grant."
+  },
+  "connection": {
+    "inputs": {
+      "account_id": {
+        "description": "Account id, 32 hexadecimal characters, shown on the account's home page"
+      },
+      "admin_token": {
+        "description": "An account-owned API token with Account API Tokens: Edit and nothing else",
+        "secret": true
+      }
+    },
+    "origins": [
+      "https://api.cloudflare.com"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {connection.admin_token}"
+      }
+    },
+    "requires": "An account-owned API token (Manage account, Account API Tokens, Create Token) with exactly one permission, Account > Account API Tokens > Edit, and no other permission or zone. Your own membership must allow DNS Read, DNS Write and Cache Purge on the zones you offer. Calls made: list permission groups, create, read and delete account-owned API tokens, verify a token.",
+    "check": [
+      {
+        "id": "verify_admin",
+        "http": {
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/verify"
+        },
+        "expect": "=response.status = 200 and response.body.result.status = 'active'",
+        "message": "The connecting token is not an active account-owned token of this account."
+      },
+      {
+        "id": "groups_selectable",
+        "http": {
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/permission_groups",
+          "query": {
+            "scope": "com.cloudflare.api.account.zone"
+          }
+        },
+        "expect": {
+          "=": [
+            "response.status = 200 and",
+            "$count(response.body.result[name in ['DNS Read', 'DNS Write', 'Cache Purge'] and is_selectable = true]) = 3"
+          ]
+        },
+        "message": "The permission groups DNS Read, DNS Write and Cache Purge are not all selectable with this connection."
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "lookup",
+        "each": "=[$distinct(permissions.native.groups)]",
+        "http": {
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/permission_groups",
+          "query": {
+            "name": "{item}",
+            "scope": "com.cloudflare.api.account.zone"
+          }
+        },
+        "expect": "=( $n := item; response.status = 200 and $count(response.body.result[name = $n and is_selectable = true]) = 1 )",
+        "message": "The permission group {item} was not found, or cannot be selected with this connection."
+      },
+      {
+        "id": "create_token",
+        "http": {
+          "method": "POST",
+          "path": "/client/v4/accounts/{connection.account_id}/tokens",
+          "json": {
+            "name": "{grant.name}",
+            "expires_on": "{grant.expires_iso}",
+            "policies": {
+              "=": [
+                "(",
+                "  $groups := steps.lookup.body.result;",
+                "  [permissions.(",
+                "    $p := $;",
+                "    {",
+                "      'effect': 'allow',",
+                "      'resources': { 'com.cloudflare.api.account.zone.' & $p.parameters.zone: '*' },",
+                "      'permission_groups': [$p.native.groups.( $n := $; { 'id': ($groups[name = $n].id)[0] } )]",
+                "    }",
+                "  )]",
+                ")"
+              ]
+            }
+          }
+        },
+        "expect": "=response.status = 200 and response.body.success = true",
+        "message": "Cloudflare did not create the API token.",
+        "save": {
+          "token_id": "=response.body.result.id"
+        },
+        "secret": {
+          "token": "=response.body.result.value"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_token",
+        "http": {
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/{state.token_id}"
+        },
+        "expect": {
+          "=": [
+            "response.status = 200 and response.body.result.status = 'active'",
+            "and $exists(response.body.result.expires_on)",
+            "and $toMillis(response.body.result.expires_on) <= grant.expires * 1000"
+          ]
+        },
+        "message": "The token is not active, or Cloudflare no longer ends it at the deadline.",
+        "entitlements": {
+          "=": [
+            "[response.body.result.policies.(",
+            "  $pol := $;",
+            "  $keys($pol.resources).(",
+            "    $res := $;",
+            "    $val := $lookup($pol.resources, $res);",
+            "    $zone := $match($res, /^com\\.cloudflare\\.api\\.account\\.zone\\.([0-9a-f]{32})$/).groups[0];",
+            "    $pol.permission_groups.(",
+            "      ($pol.effect = 'allow' and $val = '*' and $exists($zone))",
+            "        ? $zone & ':' & name",
+            "        : $pol.effect & ':' & $res & ':' & $string($val) & ':' & name",
+            "    )",
+            "  )",
+            ")]"
+          ]
+        }
+      },
+      {
+        "id": "verify_token",
+        "http": {
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/verify",
+          "auth": "credential"
+        },
+        "expect": "=response.status = 200 and response.body.result.status = 'active' and response.body.result.id = state.token_id",
+        "message": "Cloudflare does not accept the token."
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_token",
+        "if": "=$exists(state.token_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/{state.token_id}"
+        },
+        "expect": [
+          200,
+          404
+        ],
+        "message": "Cloudflare did not delete the API token."
+      },
+      {
+        "id": "confirm_deleted",
+        "if": "=$exists(state.token_id)",
+        "http": {
+          "path": "/client/v4/accounts/{connection.account_id}/tokens/verify",
+          "auth": "credential"
+        },
+        "expect": "=response.status in [400, 401, 403]",
+        "retry": {
+          "attempts": 5,
+          "seconds": 2
+        },
+        "message": "The API token still works after its deletion."
+      }
+    ]
+  },
+  "provenance": {
+    "written_by": "An agent, on paper, from the public documentation of the service and the OASI specification. Never run against the service.",
+    "model": "Claude Opus",
+    "documents": [
+      "https://developers.cloudflare.com/fundamentals/api/how-to/create-via-api/",
+      "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/methods/create/",
+      "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/methods/get/",
+      "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/methods/verify/",
+      "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/methods/delete/",
+      "https://developers.cloudflare.com/api/resources/accounts/subresources/tokens/subresources/permission_groups/methods/list/",
+      "https://developers.cloudflare.com/api/resources/dns/subresources/records/methods/batch/",
+      "https://developers.cloudflare.com/cache/how-to/purge-cache/"
+    ]
+  }
+}

@@ -1,0 +1,232 @@
+{
+  "oasi": "0.0.1-draft",
+  "type": "service",
+  "service": "{connection.origin}",
+  "name": "Meilisearch",
+  "summary": "Search indexes with API keys limited to actions and indexes, with an end date.",
+  "documentation": "https://www.meilisearch.com/docs/reference/api/keys",
+  "permissions": [
+    {
+      "id": "index.search",
+      "description": "Search one index (search and facet search). Does not allow listing or reading documents by id, changing documents, or reading settings or tasks.",
+      "parameters": {
+        "index_uid": {
+          "description": "Index uid, for example products",
+          "pattern": "[A-Za-z0-9_-]{1,100}",
+          "example": "products"
+        }
+      },
+      "native": {
+        "action": "search"
+      },
+      "entitlements": [
+        "search:{index_uid}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/indexes/{index_uid}/search",
+          "query": {
+            "q": "",
+            "limit": "0"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "index.read",
+      "description": "Read the documents of one index, listing them and fetching them by id. Does not allow searching, changing documents, or reading settings.",
+      "parameters": {
+        "index_uid": {
+          "description": "Index uid, for example products",
+          "pattern": "[A-Za-z0-9_-]{1,100}",
+          "example": "products"
+        }
+      },
+      "native": {
+        "action": "documents.get"
+      },
+      "entitlements": [
+        "documents.get:{index_uid}"
+      ],
+      "probe": {
+        "http": {
+          "path": "/indexes/{index_uid}/documents",
+          "query": {
+            "limit": "0"
+          }
+        },
+        "allowed": [
+          200
+        ],
+        "refused": [
+          403
+        ]
+      }
+    },
+    {
+      "id": "index.write",
+      "description": "Add or replace documents in one index. Does not allow reading or searching it, deleting documents, or reading the resulting task.",
+      "parameters": {
+        "index_uid": {
+          "description": "Index uid, for example products",
+          "pattern": "[A-Za-z0-9_-]{1,100}",
+          "example": "products"
+        }
+      },
+      "native": {
+        "action": "documents.add"
+      },
+      "entitlements": [
+        "documents.add:{index_uid}"
+      ],
+      "probe": {
+        "http": {
+          "method": "POST",
+          "path": "/indexes/{index_uid}/documents"
+        },
+        "safe": true,
+        "note": "No Content-Type header is sent: Meilisearch checks the key first and then rejects the request with 415 before reading any document, so no task is created.",
+        "allowed": [
+          415
+        ],
+        "refused": [
+          403
+        ]
+      }
+    }
+  ],
+  "limits": {
+    "min_ttl": 30,
+    "max_ttl": 86400
+  },
+  "guarantees": {
+    "expiry": "service",
+    "observation": "service"
+  },
+  "caveats": [
+    "Meilisearch checks the end date of a key when the key is used, so a key stops working at its end date even in a session already open. Expired keys stay listed at the service until they are deleted: the Authority deletes them at the deadline.",
+    "A key that can add documents can create an index that does not exist yet only with the indexes.create action, which is never given; adding to a missing index is refused.",
+    "Every request with a key is visible to the master key holder and in the service's logs; the key itself travels in the Authorization header in plain HTTP unless the service is served over TLS."
+  ],
+  "credential": {
+    "type": "http",
+    "origins": [
+      "{connection.origin}"
+    ],
+    "summary": "Send the key as an Authorization: Bearer header to the Meilisearch address.",
+    "headers": {
+      "authorization": "Bearer {secret.key}"
+    }
+  },
+  "connection": {
+    "inputs": {
+      "origin": {
+        "description": "Base URL of the Meilisearch instance",
+        "example": "http://127.0.0.1:7700"
+      },
+      "master_key": {
+        "description": "The master key, or an API key that has the keys.create, keys.get and keys.delete actions on all indexes",
+        "secret": true
+      }
+    },
+    "origins": [
+      "{connection.origin}"
+    ],
+    "authentication": {
+      "type": "http",
+      "headers": {
+        "authorization": "Bearer {connection.master_key}"
+      }
+    },
+    "requires": "A key with the actions keys.create, keys.get and keys.delete (the master key has them). Only POST /keys, GET /keys/{uid} and DELETE /keys/{uid} are called.",
+    "check": [
+      {
+        "id": "list_keys",
+        "http": {
+          "path": "/keys",
+          "query": {
+            "limit": "1"
+          }
+        }
+      }
+    ]
+  },
+  "procedures": {
+    "grant": [
+      {
+        "id": "create_key",
+        "http": {
+          "method": "POST",
+          "path": "/keys",
+          "json": {
+            "name": "{grant.name}",
+            "description": "OASI grant for {request.subject}",
+            "actions": "=[permissions.native.action]",
+            "indexes": "=[$distinct(permissions.parameters.index_uid)]",
+            "expiresAt": "{grant.expires_iso}"
+          }
+        },
+        "expect": [
+          201
+        ],
+        "message": "Meilisearch did not create the key.",
+        "save": {
+          "key_id": "=response.body.uid"
+        },
+        "secret": {
+          "key": "=response.body.key"
+        }
+      }
+    ],
+    "observe": [
+      {
+        "id": "read_key",
+        "http": {
+          "path": "/keys/{state.key_id}"
+        },
+        "entitlements": "=$reduce(response.body.actions, function($a, $act) { $append($a, $map(response.body.indexes, function($i) { $act & ':' & $i })) }, [])"
+      }
+    ],
+    "revoke": [
+      {
+        "id": "delete_key",
+        "if": "=$exists(state.key_id)",
+        "http": {
+          "method": "DELETE",
+          "path": "/keys/{state.key_id}"
+        },
+        "expect": [
+          204,
+          404
+        ]
+      }
+    ]
+  },
+  "rules": [
+    {
+      "require": "=$count($distinct(permissions.parameters.index_uid)) = 1",
+      "message": "One request can name one index only: ask once for each index."
+    }
+  ],
+  "provenance": {
+    "written_by": "An agent, from the public documentation of the service and the OASI specification, without help from the people who make the service.",
+    "model": "Claude Sonnet",
+    "documents": [
+      "https://www.meilisearch.com/docs/reference/api/keys"
+    ],
+    "note": "The agent wrote from what it already knew of the API more than from the documentation pages.",
+    "tried": {
+      "against": "Meilisearch 1.13",
+      "on": "2026-12-20",
+      "result": "pass",
+      "observation": "service"
+    },
+    "written_from": "Meilisearch public API documentation (keys)"
+  }
+}
